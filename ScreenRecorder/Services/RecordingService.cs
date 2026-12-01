@@ -20,6 +20,12 @@ namespace ScreenRecorder.Services
     {
         Idle,
 
+        /// <summary>
+        /// A target was picked and waits for the start (<see cref="AppSettings.RecordOnSelection"/>
+        /// is off): Start records it, Stop lets it go. Nothing is being recorded yet.
+        /// </summary>
+        Armed,
+
         /// <summary>The pre-record countdown is running (Stop cancels it).</summary>
         Countdown,
 
@@ -29,8 +35,9 @@ namespace ScreenRecorder.Services
 
     /// <summary>
     /// The recording workflow, from "the user pressed record" to "the file is saved":
-    /// resolves the capture target (asking the user to pick on screen when needed), runs the
-    /// countdown, starts and stops the engine, shows the recording-area border, keeps the
+    /// resolves the capture target (asking the user to pick on screen when needed), holds a
+    /// picked target until the user starts it when they asked for that, runs the countdown,
+    /// starts and stops the engine, shows the recording-area border, keeps the
     /// recorder's own windows out of the picture, and ends the recording gracefully when it
     /// cannot continue (window closed, write failure, disk full). The UI binds to its state;
     /// it has no UI of its own beyond what <see cref="IDialogService"/> shows.
@@ -51,19 +58,23 @@ namespace ScreenRecorder.Services
 
         private CancellationTokenSource _countdownCancellation;
         private RecordingFrameWindow _frameWindow;
+        private ResolvedCaptureTarget _armedTarget;
         private string _currentFile;
         private DateTime _lastDiskCheck;
+        private bool _resolvingTarget;
         private bool _disposed;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsIdle))]
+        [NotifyPropertyChangedFor(nameof(IsArmed))]
         [NotifyPropertyChangedFor(nameof(IsRecording))]
         [NotifyPropertyChangedFor(nameof(IsPaused))]
         [NotifyPropertyChangedFor(nameof(IsCountdown))]
         [NotifyPropertyChangedFor(nameof(IsBusy))]
+        [NotifyPropertyChangedFor(nameof(CanPrepare))]
         private RecordingState _state = RecordingState.Idle;
 
-        /// <summary>What the current (or last) recording produces.</summary>
+        /// <summary>What the current (or last) recording — or the target waiting to be started — produces.</summary>
         [ObservableProperty]
         private RecordingKind _currentKind = RecordingKind.Video;
 
@@ -99,12 +110,22 @@ namespace ScreenRecorder.Services
         private bool _isHardwareDetected;
 
         public bool IsIdle => State == RecordingState.Idle;
+        public bool IsArmed => State == RecordingState.Armed;
         public bool IsRecording => State == RecordingState.Recording;
         public bool IsPaused => State == RecordingState.Paused;
         public bool IsCountdown => State == RecordingState.Countdown;
 
-        /// <summary>True from the countdown until the recording has stopped.</summary>
+        /// <summary>
+        /// True while there is something for Stop to end: a waiting target, the countdown or
+        /// the recording itself.
+        /// </summary>
         public bool IsBusy => State != RecordingState.Idle;
+
+        /// <summary>
+        /// True while nothing is under way yet (idle, or a picked target that only waits):
+        /// settings may change and a target may be picked.
+        /// </summary>
+        public bool CanPrepare => State == RecordingState.Idle || State == RecordingState.Armed;
 
         /// <summary>Raised after a recording ended and its file was closed (argument: the file path).</summary>
         public event EventHandler<string> RecordingSaved;
@@ -154,69 +175,146 @@ namespace ScreenRecorder.Services
         /// or resumes a paused one. Does nothing while a countdown is already running.
         /// <see cref="StartGifAsync"/> does the same for an animated GIF of an area the user
         /// picks on screen.
+        /// <para>
+        /// A target the user picks is recorded at once, or — with
+        /// <see cref="AppSettings.RecordOnSelection"/> off — only held
+        /// (<see cref="RecordingState.Armed"/>): starting with no target then records it,
+        /// picking again replaces it, <see cref="Stop"/> lets it go.
+        /// </para>
         /// </summary>
-        public Task StartGifAsync() => StartAsync(CaptureTarget.UserSelection, RecordingKind.Gif);
+        public Task StartAsync(CaptureTarget target = null)
+        {
+            if (target == null && State == RecordingState.Armed)
+                return StartArmedAsync();
+
+            return StartAsync(target, RecordingKind.Video);
+        }
 
         /// <inheritdoc cref="StartAsync(CaptureTarget)"/>
-        public Task StartAsync(CaptureTarget target = null) => StartAsync(target, RecordingKind.Video);
+        public Task StartGifAsync() => StartAsync(CaptureTarget.UserSelection, RecordingKind.Gif);
+
+        /// <summary>
+        /// What the global shortcut of an on-screen recording does — one set of keys for the
+        /// whole round: pick, start (when the pick only waits), stop. A waiting pick of the
+        /// other kind is replaced by a new one of this kind.
+        /// </summary>
+        public Task ToggleSelectionAsync(RecordingKind kind)
+        {
+            if (State == RecordingState.Armed && CurrentKind == kind)
+                return StartArmedAsync();
+
+            if (!CanPrepare)
+            {
+                Stop();
+                return Task.CompletedTask;
+            }
+
+            return StartAsync(CaptureTarget.UserSelection, kind);
+        }
 
         /// <summary>
         /// Starts recording one window, chosen by name from the window list rather than on
         /// screen — which also works for a window that is completely covered by others.
         /// </summary>
         public Task StartWindowAsync(IntPtr windowHandle)
-            => StartAsync(() => ResolveWindow(windowHandle), RecordingKind.Video, audioOnly: false);
+            => StartAsync(() => ResolveWindow(windowHandle), RecordingKind.Video, audioOnly: false, picked: true);
 
         private Task StartAsync(CaptureTarget target, RecordingKind kind)
         {
             target ??= _settings.CaptureTarget;
-            return StartAsync(() => ResolveTarget(target), kind, target.Kind == CaptureTargetKind.AudioOnly);
+            return StartAsync(() => ResolveTarget(target), kind, target.Kind == CaptureTargetKind.AudioOnly,
+                picked: target.Kind == CaptureTargetKind.UserSelection);
         }
 
-        private async Task StartAsync(Func<ResolvedCaptureTarget> resolveTarget, RecordingKind kind, bool audioOnly)
+        /// <param name="picked">The user chooses the target now, as opposed to it being the configured one.</param>
+        private async Task StartAsync(Func<ResolvedCaptureTarget> resolveTarget, RecordingKind kind, bool audioOnly, bool picked)
         {
+            // Picking on screen runs a nested message loop, so a shortcut can arrive in the
+            // middle of it: that must neither open a second picker nor start something else.
+            if (_resolvingTarget)
+                return;
+
             switch (State)
             {
                 case RecordingState.Paused:
                     Resume();
                     return;
+                case RecordingState.Armed:
+                    // Picking again replaces the target that was waiting.
+                    Disarm();
+                    break;
                 case RecordingState.Idle:
                     break;
                 default:
                     return;
             }
 
-            if (!CheckRecordDirectory())
+            if (!TryPrepare(kind, audioOnly, out ContainerFormat container))
                 return;
 
-            ContainerFormat container = RecordingRequestBuilder.ResolveContainer(_settings, kind, audioOnly);
-            if (container == null)
+            ResolvedCaptureTarget resolved;
+            _resolvingTarget = true;
+            try
             {
-                if (audioOnly)
-                    _dialogs.ShowError(Properties.Resources.AudioOnlyNeedsSource);
-                return;
+                resolved = resolveTarget();
+            }
+            finally
+            {
+                _resolvingTarget = false;
             }
 
-            if (audioOnly && !(_settings.RecordSystemAudio || _settings.RecordMicrophone))
-            {
-                _dialogs.ShowError(Properties.Resources.AudioOnlyNeedsSource);
-                return;
-            }
-
-            ResolvedCaptureTarget resolved = resolveTarget();
             if (resolved == null)
                 return;
 
-            if (!await RunCountdownAsync(_settings.RecordDelay))
+            if (picked && !_settings.RecordOnSelection)
+            {
+                Arm(resolved, kind);
+                return;
+            }
+
+            await BeginAsync(resolved, kind, container);
+        }
+
+        /// <summary>Starts recording the target that was waiting.</summary>
+        private Task StartArmedAsync()
+        {
+            // Settings can be changed while a target waits, so they are read only now. When
+            // they do not allow a recording the target keeps waiting: fix them and start again.
+            if (!TryPrepare(CurrentKind, audioOnly: false, out ContainerFormat container))
+                return Task.CompletedTask;
+
+            ResolvedCaptureTarget target = _armedTarget;
+            if (target.WindowHandle != IntPtr.Zero)
+            {
+                // The window may have been moved since it was picked, or be gone.
+                target = ResolveWindow(target.WindowHandle);
+                if (target == null)
+                {
+                    Disarm();
+                    return Task.CompletedTask;
+                }
+
+                _armedTarget = target;
+            }
+
+            return BeginAsync(target, CurrentKind, container);
+        }
+
+        /// <summary>Countdown, then the engine. Entered idle, or armed with the target's border on screen.</summary>
+        private async Task BeginAsync(ResolvedCaptureTarget target, RecordingKind kind, ContainerFormat container)
+        {
+            // A cancelled countdown goes back to where it started: a waiting target keeps waiting.
+            if (!await RunCountdownAsync(_settings.RecordDelay, State))
                 return;
 
             string filePath = RecordingRequestBuilder.BuildFilePath(_settings.RecordDirectory, DateTime.Now, container.Extension);
-            if (File.Exists(filePath))
+            if (File.Exists(filePath) || !StartEncoder(target, container, filePath))
+            {
+                Disarm();
                 return;
+            }
 
-            if (!StartEncoder(resolved, container, filePath))
-                return;
-
+            _armedTarget = null;
             _currentFile = filePath;
             CurrentKind = kind;
             ElapsedSeconds = 0;
@@ -227,10 +325,55 @@ namespace ScreenRecorder.Services
             HasAudioLevel = _encoder.HasAudio;
             _timer.Start();
 
-            ShowRecordingFrame(resolved);
+            ShowRecordingFrame(target);
 
-            if (_settings.HighlightClicks && !resolved.AudioOnly)
+            if (_settings.HighlightClicks && !target.AudioOnly)
                 _clickHighlight?.Start();
+        }
+
+        /// <summary>Holds a picked target until the user starts it, outlined on screen.</summary>
+        private void Arm(ResolvedCaptureTarget target, RecordingKind kind)
+        {
+            _armedTarget = target;
+            CurrentKind = kind;
+            ShowWaitingFrame(target);
+            State = RecordingState.Armed;
+        }
+
+        /// <summary>Lets a waiting target go (does nothing when there is none).</summary>
+        private void Disarm()
+        {
+            _armedTarget = null;
+            CloseRecordingFrame();
+            if (State == RecordingState.Armed)
+                State = RecordingState.Idle;
+        }
+
+        /// <summary>
+        /// Checks what can be checked before a recording is started — the folder, and that the
+        /// settings give a file format — telling the user what is wrong.
+        /// </summary>
+        private bool TryPrepare(RecordingKind kind, bool audioOnly, out ContainerFormat container)
+        {
+            container = null;
+            if (!CheckRecordDirectory())
+                return false;
+
+            container = RecordingRequestBuilder.ResolveContainer(_settings, kind, audioOnly);
+            if (container == null)
+            {
+                if (audioOnly)
+                    _dialogs.ShowError(Properties.Resources.AudioOnlyNeedsSource);
+                return false;
+            }
+
+            if (audioOnly && !(_settings.RecordSystemAudio || _settings.RecordMicrophone))
+            {
+                _dialogs.ShowError(Properties.Resources.AudioOnlyNeedsSource);
+                return false;
+            }
+
+            return true;
         }
 
         private bool CheckRecordDirectory()
@@ -359,8 +502,11 @@ namespace ScreenRecorder.Services
                 : ResolvedCaptureTarget.ForRegion(selection.DeviceName, region.Value, desktopRegion);
         }
 
-        /// <summary>Counts down; false when it was cancelled (Stop) or the app is going away.</summary>
-        private async Task<bool> RunCountdownAsync(int seconds)
+        /// <summary>
+        /// Counts down, then returns to <paramref name="origin"/> (the state it was started
+        /// in); false when it was cancelled (Stop) or the app is going away.
+        /// </summary>
+        private async Task<bool> RunCountdownAsync(int seconds, RecordingState origin)
         {
             if (seconds <= 0)
                 return true;
@@ -387,7 +533,7 @@ namespace ScreenRecorder.Services
                 _countdownCancellation.Dispose();
                 _countdownCancellation = null;
                 if (State == RecordingState.Countdown)
-                    State = RecordingState.Idle;
+                    State = _disposed ? RecordingState.Idle : origin;
             }
         }
 
@@ -449,12 +595,21 @@ namespace ScreenRecorder.Services
             State = RecordingState.Recording;
         }
 
-        /// <summary>Stops the recording (the file is finalized before this returns), or cancels the countdown.</summary>
+        /// <summary>
+        /// Stops the recording (the file is finalized before this returns), cancels the
+        /// countdown, or lets a waiting target go.
+        /// </summary>
         public void Stop()
         {
             if (_countdownCancellation != null)
             {
                 _countdownCancellation.Cancel();
+                return;
+            }
+
+            if (State == RecordingState.Armed)
+            {
+                Disarm();
                 return;
             }
 
@@ -561,12 +716,35 @@ namespace ScreenRecorder.Services
         private void ShowRecordingFrame(ResolvedCaptureTarget target)
         {
             if (!_settings.ShowRecordingFrame || target.AudioOnly || target.FrameRegion.IsEmpty)
+            {
+                CloseRecordingFrame(); // the border of a target that was waiting
                 return;
+            }
+
+            if (_frameWindow != null)
+            {
+                // The target was waiting: its border is already in place.
+                _frameWindow.IsRecording = true;
+                return;
+            }
 
             // The encoder falls back to region capture when a window cannot be captured as
             // itself; only follow the window when it really is being captured.
             IntPtr follow = target.WindowHandle;
             _frameWindow = new RecordingFrameWindow(target.FrameRegion, follow);
+            _frameWindow.Show();
+        }
+
+        /// <summary>
+        /// The border of a target that waits for the start. Shown whatever the border setting
+        /// says: it is the only thing on screen that tells where the recording is going to be.
+        /// </summary>
+        private void ShowWaitingFrame(ResolvedCaptureTarget target)
+        {
+            if (target.FrameRegion.IsEmpty)
+                return;
+
+            _frameWindow = new RecordingFrameWindow(target.FrameRegion, target.WindowHandle, isRecording: false);
             _frameWindow.Show();
         }
 

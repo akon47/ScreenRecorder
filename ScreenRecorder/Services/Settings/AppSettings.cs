@@ -167,6 +167,14 @@ namespace ScreenRecorder.Services
         [ObservableProperty]
         private RegionSelectionMode _regionSelectionMode = RegionSelectionMode.UserRegion;
 
+        /// <summary>
+        /// Picking an area / window / display on screen (or a window from the list) starts the
+        /// recording at once. Off: the pick only waits, marked on screen, until the user starts
+        /// it — time to set the scene after framing it.
+        /// </summary>
+        [ObservableProperty]
+        private bool _recordOnSelection = true;
+
         /// <summary>Keep the recorder's own windows out of the recording.</summary>
         [ObservableProperty]
         private bool _excludeFromCapture = true;

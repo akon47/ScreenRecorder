@@ -86,6 +86,7 @@ namespace ScreenRecorder.Services
                 case RecordingState.Recording: status = Properties.Resources.EncoderStatusStartMessage; break;
                 case RecordingState.Paused: status = Properties.Resources.EncoderStatusPauseMessage; break;
                 case RecordingState.Countdown: status = Properties.Resources.EncoderStatusCountdownMessage; break;
+                case RecordingState.Armed: status = Properties.Resources.EncoderStatusArmedMessage; break;
                 default: status = Properties.Resources.EncoderStatusStopMessage; break;
             }
 

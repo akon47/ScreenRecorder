@@ -399,4 +399,19 @@
   <data name="WindowNotAvailable" xml:space="preserve">
     <value>That window is no longer available (closed or minimized).</value>
   </data>
+  <data name="EncoderStatusArmedMessage" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="CancelSelection" xml:space="preserve">
+    <value>Cancel Selection</value>
+  </data>
+  <data name="SelectionOptions" xml:space="preserve">
+    <value>Selection</value>
+  </data>
+  <data name="RecordOnSelection" xml:space="preserve">
+    <value>Record right away</value>
+  </data>
+  <data name="RecordOnSelectionToolTip" xml:space="preserve">
+    <value>Recording starts as soon as you pick an area, window or display. Turn this off to pick first and start when you are ready — with the record button, or the same shortcut again.</value>
+  </data>
 </root>

@@ -31,6 +31,7 @@ materials where available.
 - **Record an area**: the crop button — or `Alt`+`Shift`+`R` from anywhere — lets you drag an area, click a window or pick a display, and starts recording. The same shortcut stops it.
 - **Record a window by name**: right-click the toolbar (or the tray icon) → *Record a Window* lists the open windows; pick one and it is recorded — even if other windows cover it.
 - **Record a GIF**: the GIF button — or `Alt`+`Shift`+`G` from anywhere — does the same and saves an animated GIF.
+- **Pick first, start later**: turn off *Record right away* in the settings and a picked area, window or display only waits, outlined on screen, so you can set the scene. Start it with the record button or the same shortcut again (pick → start → stop); the stop button lets it go.
 - **Microphone**: the microphone button on the toolbar turns recording your voice on or off. While recording, the thin bar under the time shows the level of the sound going into the file.
 - **Out of the way**: the minimize button hides the toolbar into the notification area (tray). The shortcuts keep working there, so `Alt`+`Shift`+`R` records straight away; click the tray icon — or start the app again — to bring the toolbar back. The icon shows a red dot while recording.
 - **Settings**: the gear button. Open *Advanced Settings* for codecs, bitrate, frame rate, audio devices and GIF options.
@@ -99,7 +100,7 @@ dotnet test ScreenRecorder.Tests/ScreenRecorder.Tests.csproj
 dotnet test ScreenRecorder.App.Tests/ScreenRecorder.App.Tests.csproj
 
 # Build the installer and the portable zip — requires NSIS (makensis)
-Installers\build_setup.bat 3.1.0
+Installers\build_setup.bat 3.2.0
 ```
 
 | Project | What it is |

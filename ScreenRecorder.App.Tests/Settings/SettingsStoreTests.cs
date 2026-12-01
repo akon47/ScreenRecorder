@@ -30,6 +30,7 @@ namespace ScreenRecorder.AppTests.Settings
             Assert.AreEqual(CaptureTargetKind.PrimaryDisplay, s.CaptureTargetKind);
             Assert.IsTrue(s.CaptureCursor);
             Assert.IsTrue(s.ExcludeFromCapture);
+            Assert.IsTrue(s.RecordOnSelection, "picking an area records it at once unless the user asks to wait");
             Assert.IsTrue(s.ShowRecordingFrame);
             Assert.IsFalse(s.HighlightClicks);
             Assert.IsTrue(s.RecordSystemAudio);
@@ -62,6 +63,7 @@ namespace ScreenRecorder.AppTests.Settings
                 CaptureTarget = CaptureTarget.ForDisplay(@"\\.\DISPLAY2"),
                 CaptureCursor = false,
                 RegionSelectionMode = RegionSelectionMode.WindowRegion,
+                RecordOnSelection = false,
                 ExcludeFromCapture = false,
                 ShowRecordingFrame = false,
                 HighlightClicks = true,
@@ -92,6 +94,7 @@ namespace ScreenRecorder.AppTests.Settings
             Assert.AreEqual(@"\\.\DISPLAY2", copy.CaptureDisplayName);
             Assert.IsFalse(copy.CaptureCursor);
             Assert.AreEqual(RegionSelectionMode.WindowRegion, copy.RegionSelectionMode);
+            Assert.IsFalse(copy.RecordOnSelection);
             Assert.IsFalse(copy.ExcludeFromCapture);
             Assert.IsFalse(copy.ShowRecordingFrame);
             Assert.IsTrue(copy.HighlightClicks);
