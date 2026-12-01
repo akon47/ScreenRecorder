@@ -905,5 +905,50 @@ namespace ScreenRecorder.Properties {
                 return ResourceManager.GetString("WindowNotAvailable", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Selected.
+        /// </summary>
+        public static string EncoderStatusArmedMessage {
+            get {
+                return ResourceManager.GetString("EncoderStatusArmedMessage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Cancel Selection.
+        /// </summary>
+        public static string CancelSelection {
+            get {
+                return ResourceManager.GetString("CancelSelection", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Selection.
+        /// </summary>
+        public static string SelectionOptions {
+            get {
+                return ResourceManager.GetString("SelectionOptions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Record right away.
+        /// </summary>
+        public static string RecordOnSelection {
+            get {
+                return ResourceManager.GetString("RecordOnSelection", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Recording starts as soon as you pick an area, window or display. Turn this off to pick first and start when you are ready — with the record button, or the same shortcut again..
+        /// </summary>
+        public static string RecordOnSelectionToolTip {
+            get {
+                return ResourceManager.GetString("RecordOnSelectionToolTip", resourceCulture);
+            }
+        }
     }
 }

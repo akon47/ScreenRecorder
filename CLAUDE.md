@@ -29,6 +29,13 @@ Toolbar rules that came out of use:
   is a toolbar toggle (visible but locked while recording); the flyout's on/off options are
   grouped by what they affect (Audio / Picture); "Advanced settings" is a view switch at the
   bottom, not an option among the others.
+- **A pick can wait for its start** ("Record right away" off → `RecordingState.Armed`): the
+  picker closes and the desktop is usable again, the target's border is on screen in the
+  accent color (red only once it records), and the toolbar's own buttons take over — record
+  starts it, stop lets it go, picking again replaces it; the shortcut does pick → start → stop.
+  The start is never a button inside the picker: its overlay freezes the desktop, and setting
+  the scene after framing it is the whole point. While a pick waits nothing is recorded, so
+  settings and the microphone toggle stay open (`RecordingService.CanPrepare`).
 - **Minimizing hides to the notification area** (`TrayIconService`): the global shortcuts make
   the window optional. The tray icon restores on click, shows the app menu on right-click and
   carries a red / amber dot while recording / paused; a second launch brings the running
@@ -183,7 +190,8 @@ all displays / area (may span monitors) / window (as itself; picked on screen or
 list of open windows in the menu)** · cursor toggle · own windows
 excluded from capture · recording-area border · click highlight · system sound + microphone
 with device selection (microphone toggle on the toolbar) · audio level meter · pre-record
-countdown (0/3/5/10 s) · pause / resume · **GIF recording** (rate, size) · global shortcuts
+countdown (0/3/5/10 s) · pick first and start later (optional; default records right away) ·
+pause / resume · **GIF recording** (rate, size) · global shortcuts
 (start, pause, stop, area: Alt+Shift+R, GIF: Alt+Shift+G) · hide to the notification area,
 restore by tray click or second launch · saved notification · JSON settings with import of the old XML files · portable mode (`portable`
 marker next to the exe → `UserData\`; the portable zip ships the marker, the installer must

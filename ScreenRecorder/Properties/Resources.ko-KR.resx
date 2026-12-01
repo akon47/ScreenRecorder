@@ -399,4 +399,19 @@
   <data name="WindowNotAvailable" xml:space="preserve">
     <value>해당 창을 사용할 수 없습니다 (닫혔거나 최소화됨).</value>
   </data>
+  <data name="EncoderStatusArmedMessage" xml:space="preserve">
+    <value>선택됨</value>
+  </data>
+  <data name="CancelSelection" xml:space="preserve">
+    <value>선택 취소</value>
+  </data>
+  <data name="SelectionOptions" xml:space="preserve">
+    <value>선택</value>
+  </data>
+  <data name="RecordOnSelection" xml:space="preserve">
+    <value>바로 녹화</value>
+  </data>
+  <data name="RecordOnSelectionToolTip" xml:space="preserve">
+    <value>영역·창·디스플레이를 고르면 바로 녹화를 시작합니다. 끄면 먼저 골라 두기만 하고, 준비되었을 때 녹화 버튼이나 같은 단축키를 다시 눌러 시작합니다.</value>
+  </data>
 </root>

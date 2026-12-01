@@ -65,7 +65,7 @@
                 <MenuItem.Style>
                     <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource DefaultMenuItemStyle}">
                         <Setter Property="Header" Value="{x:Static properties:Resources.StartRecording}" />
-                        <Setter Property="IsEnabled" Value="{Binding Recording.IsIdle}" />
+                        <Setter Property="IsEnabled" Value="{Binding Recording.CanPrepare}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Recording.IsPaused}" Value="True">
                                 <Setter Property="Header" Value="{x:Static properties:Resources.ResumeRecording}" />
@@ -89,11 +89,21 @@
                 </MenuItem.Icon>
             </MenuItem>
             <MenuItem
-                Header="{x:Static properties:Resources.StopRecording}"
                 Command="{Binding StopCommand}"
                 InputGestureText="{Binding StopShortcut.KeyGestureString}"
                 IsEnabled="{Binding Recording.IsBusy}"
                 >
+                <MenuItem.Style>
+                    <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource DefaultMenuItemStyle}">
+                        <Setter Property="Header" Value="{x:Static properties:Resources.StopRecording}" />
+                        <Style.Triggers>
+                            <!--  A picked area that only waits: there is nothing to stop, only to let go.  -->
+                            <DataTrigger Binding="{Binding Recording.IsArmed}" Value="True">
+                                <Setter Property="Header" Value="{x:Static properties:Resources.CancelSelection}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </MenuItem.Style>
                 <MenuItem.Icon>
                     <TextBlock Style="{StaticResource IconTextBlockStyle}" FontSize="12" Text="{StaticResource Glyph.Stop}" />
                 </MenuItem.Icon>
@@ -103,7 +113,7 @@
                 Header="{x:Static properties:Resources.SelectRegionAndRecord}"
                 Command="{Binding RecordRegionCommand}"
                 InputGestureText="{Binding RegionShortcut.KeyGestureString}"
-                IsEnabled="{Binding Recording.IsIdle}"
+                IsEnabled="{Binding Recording.CanPrepare}"
                 >
                 <MenuItem.Icon>
                     <TextBlock Style="{StaticResource IconTextBlockStyle}" FontSize="13" Text="{StaticResource Glyph.Region}" />
@@ -116,7 +126,7 @@
             <MenuItem
                 x:Name="RecordWindowMenuItem"
                 Header="{x:Static properties:Resources.RecordWindow}"
-                IsEnabled="{Binding Recording.IsIdle}"
+                IsEnabled="{Binding Recording.CanPrepare}"
                 SubmenuOpened="RecordWindowMenuItem_SubmenuOpened"
                 >
                 <MenuItem.Icon>
@@ -129,7 +139,7 @@
                 Header="{x:Static properties:Resources.SelectRegionAndRecordGif}"
                 Command="{Binding RecordGifCommand}"
                 InputGestureText="{Binding GifShortcut.KeyGestureString}"
-                IsEnabled="{Binding Recording.IsIdle}"
+                IsEnabled="{Binding Recording.CanPrepare}"
                 >
                 <MenuItem.Icon>
                     <TextBlock
@@ -202,7 +212,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <!--  State dot: grey idle, red recording, amber paused / countdown  -->
+                        <!--  State dot: grey idle, accent while a picked area waits, red recording, amber paused / countdown  -->
                         <Ellipse
                             Width="7"
                             Height="7"
@@ -213,6 +223,9 @@
                                 <Style TargetType="{x:Type Ellipse}">
                                     <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
                                     <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Recording.State}" Value="{x:Static services:RecordingState.Armed}">
+                                            <Setter Property="Fill" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                        </DataTrigger>
                                         <DataTrigger Binding="{Binding Recording.State}" Value="{x:Static services:RecordingState.Recording}">
                                             <Setter Property="Fill" Value="{DynamicResource RecordFillColorDefaultBrush}" />
                                         </DataTrigger>
@@ -244,6 +257,7 @@
                             <TextBlock Text="{x:Static properties:Resources.EncoderStatusStartMessage}" />
                             <TextBlock Text="{x:Static properties:Resources.EncoderStatusPauseMessage}" />
                             <TextBlock Text="{x:Static properties:Resources.EncoderStatusCountdownMessage}" />
+                            <TextBlock Text="{x:Static properties:Resources.EncoderStatusArmedMessage}" />
                         </Grid>
                         <TextBlock
                             Grid.Column="1"
@@ -263,12 +277,16 @@
                         </TextBlock>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
-                            <!--  Ways to start a recording: hidden while one is running, but still taking their space (see above).  -->
+                            <!--
+                                Ways to pick what to record: hidden while a recording is running,
+                                but still taking their space (see above). They stay while a
+                                picked area waits: picking again replaces it.
+                            -->
                             <StackPanel Orientation="Horizontal">
                                 <StackPanel.Style>
                                     <Style TargetType="{x:Type StackPanel}">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Recording.IsIdle}" Value="False">
+                                            <DataTrigger Binding="{Binding Recording.CanPrepare}" Value="False">
                                                 <Setter Property="Visibility" Value="Hidden" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -306,7 +324,7 @@
                                 Height="22"
                                 FontSize="13"
                                 IsChecked="{Binding Settings.RecordMicrophone, Mode=TwoWay}"
-                                IsHitTestVisible="{Binding Recording.IsIdle}"
+                                IsHitTestVisible="{Binding Recording.CanPrepare}"
                                 >
                                 <ToggleButton.Style>
                                     <Style TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource IconButtonStyle}">
@@ -406,8 +424,22 @@
                             Content="{StaticResource Glyph.Stop}"
                             Command="{Binding StopCommand}"
                             IsEnabled="{Binding Recording.IsBusy}"
-                            ToolTip="{x:Static properties:Resources.StopRecording}"
-                            />
+                            >
+                            <Button.ToolTip>
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="Text" Value="{x:Static properties:Resources.StopRecording}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Recording.IsArmed}" Value="True">
+                                                    <Setter Property="Text" Value="{x:Static properties:Resources.CancelSelection}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Button.ToolTip>
+                        </Button>
 
                         <!--  Elapsed time (file size / dropped frames in the tooltip)  -->
                         <Border

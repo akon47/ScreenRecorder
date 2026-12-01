@@ -10,6 +10,7 @@ namespace ScreenRecorder.AppTests.Services
     {
         [DataTestMethod]
         [DataRow(RecordingState.Idle)]
+        [DataRow(RecordingState.Armed)]
         [DataRow(RecordingState.Countdown)]
         [DataRow(RecordingState.Recording)]
         [DataRow(RecordingState.Paused)]
@@ -23,6 +24,7 @@ namespace ScreenRecorder.AppTests.Services
             string status = state == RecordingState.Recording ? Strings.EncoderStatusStartMessage
                 : state == RecordingState.Paused ? Strings.EncoderStatusPauseMessage
                 : state == RecordingState.Countdown ? Strings.EncoderStatusCountdownMessage
+                : state == RecordingState.Armed ? Strings.EncoderStatusArmedMessage
                 : Strings.EncoderStatusStopMessage;
             StringAssert.EndsWith(text, status);
         }
