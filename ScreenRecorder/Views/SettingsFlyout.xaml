@@ -130,11 +130,11 @@
                 </StackPanel>
             </Grid>
 
-            <!--  Settings (locked while recording)  -->
+            <!--  Settings (locked while recording; open while a picked area only waits)  -->
             <StackPanel
                 Grid.Row="1"
                 Grid.IsSharedSizeScope="True"
-                IsEnabled="{Binding Recording.IsIdle}"
+                IsEnabled="{Binding Recording.CanPrepare}"
                 >
                 <Grid Style="{StaticResource SettingRowStyle}">
                     <Grid.ColumnDefinitions>
@@ -411,6 +411,21 @@
                             Content="{x:Static properties:Resources.HighlightClicks}"
                             IsChecked="{Binding Settings.HighlightClicks, Mode=TwoWay}"
                             ToolTip="{x:Static properties:Resources.HighlightClicksToolTip}"
+                            />
+                    </WrapPanel>
+                </Grid>
+                <Grid Style="{StaticResource SettingRowStyle}" Margin="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource SettingLabelStyle}" Text="{x:Static properties:Resources.SelectionOptions}" />
+                    <WrapPanel Grid.Column="1">
+                        <CheckBox
+                            Style="{StaticResource SettingCheckBoxStyle}"
+                            Content="{x:Static properties:Resources.RecordOnSelection}"
+                            IsChecked="{Binding Settings.RecordOnSelection, Mode=TwoWay}"
+                            ToolTip="{x:Static properties:Resources.RecordOnSelectionToolTip}"
                             />
                     </WrapPanel>
                 </Grid>

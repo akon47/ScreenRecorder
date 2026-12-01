@@ -34,7 +34,7 @@ namespace ScreenRecorder.ViewModels
         public ShortcutBinding RegionShortcut { get; }
         public ShortcutBinding GifShortcut { get; }
 
-        /// <summary>"Waiting for recording", "Recording", "Paused"...</summary>
+        /// <summary>"Ready", "Selected", "Recording", "Paused"...</summary>
         [ObservableProperty]
         private string _statusText;
 
@@ -73,7 +73,10 @@ namespace ScreenRecorder.ViewModels
 
         #region Commands
 
-        /// <summary>Starts recording the configured target, or resumes a paused recording.</summary>
+        /// <summary>
+        /// Starts recording the configured target — or the picked one that is waiting — or
+        /// resumes a paused recording.
+        /// </summary>
         [RelayCommand(AllowConcurrentExecutions = true)]
         private Task StartAsync() => Recording.StartAsync();
 
@@ -89,31 +92,16 @@ namespace ScreenRecorder.ViewModels
         [RelayCommand(AllowConcurrentExecutions = true)]
         private Task RecordGifAsync() => Recording.StartGifAsync();
 
-        /// <summary>Global-shortcut form of <see cref="RecordRegionAsync"/>: the same keys stop a running recording.</summary>
+        /// <summary>
+        /// Global-shortcut form of <see cref="RecordRegionAsync"/>: the same keys stop a running
+        /// recording — and, when a picked area only waits, start it first.
+        /// </summary>
         [RelayCommand(AllowConcurrentExecutions = true)]
-        private Task ToggleRegionRecordingAsync()
-        {
-            if (Recording.IsBusy)
-            {
-                Recording.Stop();
-                return Task.CompletedTask;
-            }
+        private Task ToggleRegionRecordingAsync() => Recording.ToggleSelectionAsync(RecordingKind.Video);
 
-            return Recording.StartAsync(CaptureTarget.UserSelection);
-        }
-
-        /// <summary>Global-shortcut form of <see cref="RecordGifAsync"/>: the same keys stop a running recording.</summary>
+        /// <summary>Global-shortcut form of <see cref="RecordGifAsync"/>; see <see cref="ToggleRegionRecordingAsync"/>.</summary>
         [RelayCommand(AllowConcurrentExecutions = true)]
-        private Task ToggleGifRecordingAsync()
-        {
-            if (Recording.IsBusy)
-            {
-                Recording.Stop();
-                return Task.CompletedTask;
-            }
-
-            return Recording.StartGifAsync();
-        }
+        private Task ToggleGifRecordingAsync() => Recording.ToggleSelectionAsync(RecordingKind.Gif);
 
         [RelayCommand]
         private void Pause() => Recording.Pause();
@@ -164,6 +152,11 @@ namespace ScreenRecorder.ViewModels
         {
             switch (Recording.State)
             {
+                case RecordingState.Armed:
+                    StatusText = Properties.Resources.EncoderStatusArmedMessage;
+                    TimeText = TimeFormatter.FormatSeconds(0);
+                    RecordingInfo = null;
+                    break;
                 case RecordingState.Countdown:
                     StatusText = Properties.Resources.EncoderStatusCountdownMessage;
                     TimeText = TimeFormatter.FormatSeconds(Recording.CountdownSeconds);

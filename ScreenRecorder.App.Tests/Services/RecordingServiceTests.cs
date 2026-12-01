@@ -31,9 +31,13 @@ namespace ScreenRecorder.AppTests.Services
             public void ShowError(string message) => Errors.Add(message);
             public string PickFolder(string description, string initialPath) => null;
 
+            /// <summary>Runs while the picker is "open" (the real one pumps messages, so anything can happen then).</summary>
+            public Action WhilePicking { get; set; }
+
             public RegionSelectionResult SelectRegion(RegionSelectionMode initialMode, out RegionSelectionMode lastMode)
             {
                 SelectRegionCalls++;
+                WhilePicking?.Invoke();
                 lastMode = LastMode;
                 return Selection;
             }
@@ -265,6 +269,235 @@ namespace ScreenRecorder.AppTests.Services
                 AssertNothingRecorded(service, temp);
             });
         }
+
+        #region A pick that waits for the start (RecordOnSelection off)
+
+        // A whole display has no border to show, so these tests put no window on the desktop.
+        private static RegionSelectionResult PickedDisplay()
+            => new RegionSelectionResult("display", Rect.Empty, Rect.Empty, IntPtr.Zero, RegionSelectionMode.DisplayRegion);
+
+        // An area does get a border window: its desktop position is far off-screen, so that
+        // window never appears on the desktop either.
+        private static RegionSelectionResult PickedArea()
+        {
+            return new RegionSelectionResult("display", new Rect(0, 0, 640, 480), new Rect(-30000, -30000, 640, 480),
+                IntPtr.Zero, RegionSelectionMode.UserRegion);
+        }
+
+        [TestMethod]
+        public void Pick_WithRecordOnSelectionOff_WaitsForTheStart()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordOnSelection = false;
+                dialogs.Selection = PickedDisplay();
+
+                service.StartAsync(CaptureTarget.UserSelection).Wait();
+
+                Assert.AreEqual(RecordingState.Armed, service.State);
+                Assert.IsTrue(service.IsArmed);
+                Assert.IsFalse(service.IsIdle);
+                Assert.IsTrue(service.IsBusy, "Stop must be available: it lets the pick go");
+                Assert.IsTrue(service.CanPrepare, "nothing is recorded yet: settings and picking stay open");
+                Assert.AreEqual(RecordingKind.Video, service.CurrentKind);
+                Assert.AreEqual(0, Directory.GetFiles(temp.Path).Length);
+
+                service.Stop();
+
+                AssertNothingRecorded(service, temp);
+                Assert.IsTrue(service.CanPrepare);
+                Assert.AreEqual(0, dialogs.Errors.Count);
+            });
+        }
+
+        [TestMethod]
+        public void Pick_ForAGif_WaitsAsAGif()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordOnSelection = false;
+                dialogs.Selection = PickedDisplay();
+
+                service.StartGifAsync().Wait();
+
+                Assert.AreEqual(RecordingState.Armed, service.State);
+                Assert.AreEqual(RecordingKind.Gif, service.CurrentKind);
+
+                service.Stop();
+                AssertNothingRecorded(service, temp);
+            });
+        }
+
+        [TestMethod]
+        public void ConfiguredTarget_NeverWaits_OnlyAPickDoes()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordOnSelection = false;
+                settings.RecordDelay = 10;
+
+                Task start = service.StartAsync(CaptureTarget.PrimaryDisplay);
+
+                Assert.AreEqual(RecordingState.Countdown, service.State, "the record button on a configured display starts at once");
+                Assert.IsFalse(service.CanPrepare);
+
+                service.Stop();
+                Assert.IsTrue(start.Wait(TimeSpan.FromSeconds(5)));
+                AssertNothingRecorded(service, temp);
+            });
+        }
+
+        [TestMethod]
+        public void WaitingPick_Start_RunsTheCountdown_AndCancellingGoesBackToWaiting()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordOnSelection = false;
+                settings.RecordDelay = 10;
+                dialogs.Selection = PickedArea(); // with its border, which the countdown keeps
+
+                service.StartAsync(CaptureTarget.UserSelection).Wait();
+                Assert.AreEqual(RecordingState.Armed, service.State);
+
+                // The record button (no target): starts what is waiting, without picking again.
+                Task start = service.StartAsync();
+
+                Assert.AreEqual(RecordingState.Countdown, service.State);
+                Assert.AreEqual(10, service.CountdownSeconds);
+                Assert.AreEqual(1, dialogs.SelectRegionCalls);
+
+                service.Stop();
+
+                Assert.IsTrue(start.Wait(TimeSpan.FromSeconds(5)), "the cancelled countdown must end promptly");
+                Assert.AreEqual(RecordingState.Armed, service.State, "cancelling the countdown keeps the pick");
+                Assert.AreEqual(0, Directory.GetFiles(temp.Path).Length);
+
+                service.Stop();
+
+                AssertNothingRecorded(service, temp);
+                Assert.AreEqual(0, dialogs.Errors.Count);
+            });
+        }
+
+        [TestMethod]
+        public void WaitingPick_PickingAgain_ReplacesIt_AndCancellingThatLetsItGo()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordOnSelection = false;
+                dialogs.Selection = PickedDisplay();
+
+                service.StartAsync(CaptureTarget.UserSelection).Wait();
+                service.StartGifAsync().Wait();
+
+                Assert.AreEqual(2, dialogs.SelectRegionCalls);
+                Assert.AreEqual(RecordingState.Armed, service.State);
+                Assert.AreEqual(RecordingKind.Gif, service.CurrentKind, "the new pick is what waits now");
+
+                dialogs.Selection = null; // cancelled
+                service.StartAsync(CaptureTarget.UserSelection).Wait();
+
+                Assert.AreEqual(3, dialogs.SelectRegionCalls);
+                AssertNothingRecorded(service, temp);
+            });
+        }
+
+        [TestMethod]
+        public void WaitingPick_Start_WithTheFolderGone_TellsTheUser_AndKeepsWaiting()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordOnSelection = false;
+                dialogs.Selection = PickedDisplay();
+                service.StartAsync(CaptureTarget.UserSelection).Wait();
+
+                // Settings stay open while the pick waits.
+                settings.RecordDirectory = temp.File("removed");
+                service.StartAsync().Wait();
+
+                CollectionAssert.AreEqual(new[] { Strings.RecordingPathDoesNotExist }, dialogs.Errors);
+                Assert.AreEqual(RecordingState.Armed, service.State, "fix the folder and start again");
+
+                service.Stop();
+                AssertNothingRecorded(service, temp);
+            });
+        }
+
+        [TestMethod]
+        public void Shortcut_GoesThroughTheWholeRound_PickStartStop()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordOnSelection = false;
+                settings.RecordDelay = 10;
+                dialogs.Selection = PickedDisplay();
+
+                service.ToggleSelectionAsync(RecordingKind.Gif).Wait();
+                Assert.AreEqual(RecordingState.Armed, service.State, "first press: pick");
+                Assert.AreEqual(RecordingKind.Gif, service.CurrentKind);
+
+                Task start = service.ToggleSelectionAsync(RecordingKind.Gif);
+                Assert.AreEqual(RecordingState.Countdown, service.State, "second press: start");
+                Assert.AreEqual(1, dialogs.SelectRegionCalls);
+
+                service.ToggleSelectionAsync(RecordingKind.Gif).Wait();
+                Assert.IsTrue(start.Wait(TimeSpan.FromSeconds(5)));
+                Assert.AreEqual(RecordingState.Armed, service.State, "third press: stop (here: the countdown)");
+
+                // The other kind's keys do not start a GIF: they pick anew, for a video.
+                service.ToggleSelectionAsync(RecordingKind.Video).Wait();
+                Assert.AreEqual(2, dialogs.SelectRegionCalls);
+                Assert.AreEqual(RecordingState.Armed, service.State);
+                Assert.AreEqual(RecordingKind.Video, service.CurrentKind);
+
+                service.Stop();
+                AssertNothingRecorded(service, temp);
+            });
+        }
+
+        [TestMethod]
+        public void Shortcut_WithRecordOnSelectionOn_PicksAndStartsAtOnce_ThenStops()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordDelay = 10;
+                dialogs.Selection = PickedDisplay();
+
+                Task start = service.ToggleSelectionAsync(RecordingKind.Video);
+                Assert.AreEqual(RecordingState.Countdown, service.State);
+
+                service.ToggleSelectionAsync(RecordingKind.Video).Wait();
+                Assert.IsTrue(start.Wait(TimeSpan.FromSeconds(5)));
+                AssertNothingRecorded(service, temp);
+            });
+        }
+
+        [TestMethod]
+        public void StartWhileThePickerIsOpen_IsIgnored()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordOnSelection = false;
+                dialogs.Selection = PickedDisplay();
+                dialogs.WhilePicking = () =>
+                {
+                    // A shortcut pressed while the picker is up.
+                    service.ToggleSelectionAsync(RecordingKind.Gif).Wait();
+                    service.StartAsync().Wait();
+                };
+
+                service.StartAsync(CaptureTarget.UserSelection).Wait();
+
+                Assert.AreEqual(1, dialogs.SelectRegionCalls, "no second picker on top of the first");
+                Assert.AreEqual(RecordingState.Armed, service.State);
+                Assert.AreEqual(RecordingKind.Video, service.CurrentKind);
+
+                service.Stop();
+                AssertNothingRecorded(service, temp);
+            });
+        }
+
+        #endregion
 
         [TestMethod]
         public void DiskGuard_UnusablePath_NeverBlocksARecording()
