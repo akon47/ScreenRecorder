@@ -60,6 +60,9 @@ namespace MediaEncoder
             _context = new D3D11.ID3D11DeviceContext((nint)deviceContext->device_context);
             _context.AddRef();
 
+            // The copy out of the shared slot must not queue up behind a busy GPU either.
+            Direct3D11Device.RaiseGpuThreadPriority(_device);
+
             try
             {
                 _framesRef = ffmpeg.av_hwframe_ctx_alloc(deviceRef);

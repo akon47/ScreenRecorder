@@ -47,6 +47,7 @@ namespace ScreenRecorder.Encoder
     {
         private readonly object _lifecycleLock = new object();
         private readonly RecordingClock _clock = new RecordingClock();
+        private readonly IEngineLog _log;
 
         private volatile Recorder _recorder;
         private volatile GifRecorder _gif;
@@ -60,6 +61,12 @@ namespace ScreenRecorder.Encoder
         private bool _powerHeld;
         private int _interruptRaised;
         private volatile EncoderStatus _status = EncoderStatus.Stop;
+
+        /// <param name="log">Where the engine notes what a recording ran into, or null.</param>
+        public ScreenEncoder(IEngineLog log = null)
+        {
+            _log = log;
+        }
 
         /// <summary>
         /// Raised inside <see cref="Start"/>, after the pipeline is built but before the first
@@ -174,16 +181,36 @@ namespace ScreenRecorder.Encoder
                     // device setup) is behind us, so neither stream starts with a backlog.
                     long t0 = Stopwatch.GetTimestamp();
                     _clock.Start(t0);
-                    _video?.Start(t0);
-                    _audio?.Start(t0);
+                    _video?.Start(t0, _clock);
+                    _audio?.Start(t0, _clock);
+                    _log.Note(DescribeStart(options));
                 }
-                catch
+                catch (Exception ex)
                 {
+                    _log.Note($"The recording ({options.Format}) could not be started", ex);
                     _status = EncoderStatus.Stop;
-                    TearDown();
+                    TearDown(started: false);
                     throw;
                 }
             }
+        }
+
+        private string DescribeStart(RecordingOptions o)
+        {
+            // Not the path: logs get passed around, and folder names tell who the user is.
+            string file = System.IO.Path.GetFileName(o.Url);
+            if (o.IsGif)
+                return $"Recording started: {file}, GIF {VideoWidth}x{VideoHeight} at {GridFrameRate} fps";
+
+            string video = o.AudioOnly
+                ? "no video"
+                : $"{VideoWidth}x{VideoHeight}, grid {GridFrameRate} fps ({(IsVariableFrameRate ? "auto" : "fixed")}), " +
+                  $"{VideoEncoderName} ({ActiveHwAccel}{(UsesGpuInput ? ", GPU input" : string.Empty)}), " +
+                  (o.RateControl == RateControl.Cq ? $"quality {o.Quality}" : $"{o.VideoBitrate / 1000} kbps");
+            string audio = _audio == null
+                ? "no audio"
+                : $"{o.AudioCodec} {o.AudioBitrate / 1000} kbps (system sound {o.RecordSystemAudio}, microphone {o.RecordMicrophone})";
+            return $"Recording started: {file}, {o.Format}, {video}, {audio}";
         }
 
         private void BuildVideoPipeline(RecordingOptions o)
@@ -231,13 +258,20 @@ namespace ScreenRecorder.Encoder
                 // Any failure here (or later in the encoder) quietly falls back to CPU frames.
                 if (videoParams.Hw == HwAccel.Nvenc)
                 {
-                    try { _ring = new SharedNv12Ring(_device.Device, target.Width, target.Height); }
-                    catch { _ring = null; }
+                    try
+                    {
+                        _ring = new SharedNv12Ring(_device.Device, target.Width, target.Height);
+                    }
+                    catch (Exception ex)
+                    {
+                        _log.Note("Shared GPU textures could not be created, using CPU frames", ex);
+                        _ring = null;
+                    }
                     videoParams.SharedRing = _ring;
                 }
             }
 
-            var recorder = new Recorder(o.Url, o.Format, videoParams, audioParams);
+            var recorder = new Recorder(o.Url, o.Format, videoParams, audioParams) { Log = _log };
             _recorder = recorder;
             recorder.Faulted += OnWriteFaulted;
             recorder.Start();
@@ -275,6 +309,7 @@ namespace ScreenRecorder.Encoder
                     SystemAudioDeviceId = o.SystemAudioDeviceId,
                     CaptureMicrophone = o.RecordMicrophone,
                     MicrophoneDeviceId = o.MicrophoneDeviceId,
+                    Log = _log,
                 }, recorder);
             }
         }
@@ -410,10 +445,9 @@ namespace ScreenRecorder.Encoder
                 if (_status != EncoderStatus.Start)
                     return;
 
+                // Both sources follow this clock: one instant ends the picture and the sound.
                 _status = EncoderStatus.Pause;
                 _clock.Pause();
-                _video?.Pause();
-                _audio?.Pause();
             }
         }
 
@@ -426,8 +460,6 @@ namespace ScreenRecorder.Encoder
 
                 _status = EncoderStatus.Start;
                 _clock.Resume();
-                _video?.Resume();
-                _audio?.Resume();
             }
         }
 
@@ -465,11 +497,15 @@ namespace ScreenRecorder.Encoder
             }
         }
 
-        private void TearDown()
+        private void TearDown(bool started = true)
         {
-            _clock.Reset();
+            TimeSpan elapsed = _clock.Elapsed;
+            string summary = null;
 
+            // The clock is reset only after both sources stopped: they pace themselves by it.
             try { _audio?.Stop(); } catch { }
+            if (_audio != null)
+                summary = "; audio: " + _audio.DescribeBuffers();
             try { _audio?.Dispose(); } catch { }
             _audio = null;
 
@@ -480,8 +516,11 @@ namespace ScreenRecorder.Encoder
                 video.TargetClosed -= OnTargetClosed;
                 video.Faulted -= OnCaptureFaulted;
                 try { video.Stop(); } catch { }      // emits the closing frame
+                summary = $"; video: {video.NewFrames} pictures, {video.RepeatedFrames} repeats, {video.LateTicks} late ticks" + summary;
                 try { video.Dispose(); } catch { }
             }
+
+            _clock.Reset();
 
             Recorder recorder = _recorder;
             if (recorder != null)
@@ -489,6 +528,14 @@ namespace ScreenRecorder.Encoder
                 try { recorder.Stop(); } catch { }   // drains encoders + mux, finalizes the file
                 LastRecordingCompleted = recorder.CompletedSuccessfully;
                 bool empty = recorder.IsEmpty;
+                if (started)
+                {
+                    _log.Note(
+                        $"Recording stopped after {elapsed.TotalSeconds:0.0} s: {(empty ? "empty (deleted)" : recorder.CompletedSuccessfully ? "completed" : "NOT finalized")}, " +
+                        $"{recorder.BytesWritten} bytes, {recorder.DroppedFrames} frames dropped, {recorder.DroppedAudioSamples} audio samples replaced by silence{summary}",
+                        recorder.Fault);
+                }
+
                 recorder.Faulted -= OnWriteFaulted;
                 try { recorder.Dispose(); } catch { }
                 _recorder = null;
@@ -503,6 +550,14 @@ namespace ScreenRecorder.Encoder
             {
                 try { gif.Stop(); } catch { }
                 LastRecordingCompleted = gif.CompletedSuccessfully;
+                if (started)
+                {
+                    _log.Note(
+                        $"GIF recording stopped after {elapsed.TotalSeconds:0.0} s: {(gif.CompletedSuccessfully ? "completed" : "NOT finalized")}, " +
+                        $"{gif.BytesWritten} bytes, {gif.DroppedFrames} frames dropped{summary}",
+                        gif.Fault);
+                }
+
                 gif.Faulted -= OnWriteFaulted;
                 try { gif.Dispose(); } catch { }
                 _gif = null;
@@ -547,6 +602,8 @@ namespace ScreenRecorder.Encoder
         {
             if (Interlocked.Exchange(ref _interruptRaised, 1) != 0)
                 return;
+
+            _log.Note($"The recording cannot continue: {reason}", error);
 
             try { Interrupted?.Invoke(this, new RecordingInterruptedEventArgs(reason, error)); } catch { }
         }

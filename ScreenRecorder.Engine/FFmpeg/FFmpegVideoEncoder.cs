@@ -71,6 +71,13 @@ namespace MediaEncoder
         public int FpsDenominator { get; }
         public bool VariableFrameRate { get; }
         public long Bitrate => _ctx->bit_rate;
+
+        // What the pictures are tagged as in the bitstream; the container repeats it.
+        public AVColorRange ColorRange => _ctx->color_range;
+        public AVColorSpace ColorSpace => _ctx->colorspace;
+        public AVColorPrimaries ColorPrimaries => _ctx->color_primaries;
+        public AVColorTransferCharacteristic ColorTransfer => _ctx->color_trc;
+
         public nint HeaderData => _headerData;
         public int HeaderDataSize => _headerDataSize;
 
@@ -275,10 +282,14 @@ namespace MediaEncoder
             {
                 case HwAccel.Nvenc:
                     // "rc" is understood by every NVENC encoder (H.264, HEVC and AV1).
-                    ffmpeg.av_opt_set(priv, "rc", cbr ? "cbr" : "vbr", 0);
+                    // The bitrate setting is a ceiling, not an amount to fill, so it is variable
+                    // rate capped at the target: in its constant-bitrate mode the H.264 encoder
+                    // pads every frame up to the rate (whatever "cbr_padding" says), and a still
+                    // desktop then costs the full bitrate — measured 4.0 Mbps for an unchanging
+                    // picture at a 4 Mbps target. A file has no use for a constant rate.
+                    ffmpeg.av_opt_set(priv, "rc", "vbr", 0);
                     if (cbr)
                     {
-                        _ctx->rc_min_rate = bitrate;
                         _ctx->rc_max_rate = bitrate;
                         _ctx->rc_buffer_size = bitrate;
                     }
@@ -290,6 +301,10 @@ namespace MediaEncoder
                     ffmpeg.av_opt_set(priv, "preset", presetOverride ?? "p4", 0);
                     // File recording, not live streaming: spend the bits on quality.
                     ffmpeg.av_opt_set(priv, "tune", "hq", 0);
+                    // The H.264 encoder defaults to Main; High compresses better and plays
+                    // wherever Main does.
+                    if (codec == VideoCodec.H264)
+                        ffmpeg.av_opt_set(priv, "profile", "high", 0);
                     break;
 
                 case HwAccel.Qsv:
@@ -325,6 +340,9 @@ namespace MediaEncoder
                         ffmpeg.av_opt_set(priv, "rc", cbr ? "cbr" : "vbr_peak", 0);
                         _ctx->rc_max_rate = cbr ? bitrate : bitrate * 2L;
                         _ctx->rc_buffer_size = bitrate;
+
+                        // As with NVENC: no padding up to the rate (ignored where unknown).
+                        ffmpeg.av_opt_set_int(priv, "filler_data", 0, 0);
                     }
                     ffmpeg.av_opt_set(priv, "quality", presetOverride ?? "balanced", 0);
                     break;
@@ -340,7 +358,10 @@ namespace MediaEncoder
                         break;
                     }
 
-                    // libx264 / libx265
+                    // libx264 / libx265. "zerolatency" is not about latency here: without it
+                    // the encoder holds frames back for look-ahead and frame threading, and
+                    // with a still screen (one keep-alive frame a second) a dozen held frames
+                    // are a dozen seconds that are not in the file yet when the PC crashes.
                     ffmpeg.av_opt_set(priv, "preset", presetOverride ?? "veryfast", 0);
                     ffmpeg.av_opt_set(priv, "tune", "zerolatency", 0);
                     if (cbr)

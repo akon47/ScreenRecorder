@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using MediaEncoder;
 using NAudio.CoreAudioApi;
+using ScreenRecorder.Encoder;
 using NAudio.Wave;
 
 namespace ScreenRecorder.AudioSource
@@ -20,9 +21,22 @@ namespace ScreenRecorder.AudioSource
     /// is lock-free and a capture-thread stop notification re-initializes from the thread pool.
     /// Holding a lock the capture thread also wants while joining it is a classic stop-time
     /// deadlock.
+    ///
+    /// A capture that stops with an error, or cannot be started, is opened again after a
+    /// pause: when a device's format changes the stream becomes invalid without any device
+    /// notification following, and right at that moment the device often cannot be opened yet.
     /// </summary>
     internal abstract class WasapiCaptureBase : IDisposable
     {
+        /// <summary>Wait before reopening a capture that stopped with an error.</summary>
+        internal const int DefaultRestartDelayMilliseconds = 1000;
+
+        /// <summary>
+        /// Wait before trying again when a capture could not be started (format change under
+        /// way, exclusive use by another program, microphone access switched off...).
+        /// </summary>
+        internal const int DefaultStartRetryDelayMilliseconds = 5000;
+
         private enum SampleKind
         {
             Float32,
@@ -37,8 +51,11 @@ namespace ScreenRecorder.AudioSource
         private readonly bool _useDefaultDevice;
         private readonly string _deviceId;
 
+        private readonly DelayedRetry _retry;
         private WasapiCapture _capture;
         private WasapiNotify _notify;
+        private int _initSerial;
+        private int _retrySerial;
         private float[] _floatBuffer = Array.Empty<float>();
         private string _trackedDeviceId;
         private int _sampleRate;
@@ -47,6 +64,12 @@ namespace ScreenRecorder.AudioSource
         private SampleKind _sampleKind;
         private int _formatGeneration;
         private volatile bool _disposed;
+
+        /// <summary>Where device trouble is noted, or null.</summary>
+        public IEngineLog Log { get; set; }
+
+        /// <summary>What this capture is called in those notes.</summary>
+        public string LogName { get; set; } = "audio";
 
         /// <summary>(interleaved float [L,R,...], sampleFrames, qpcBlockStartTicks)</summary>
         public event Action<float[], int, long> DataReady;
@@ -68,7 +91,12 @@ namespace ScreenRecorder.AudioSource
             _dataFlow = dataFlow;
             _useDefaultDevice = useDefaultDevice;
             _deviceId = deviceId;
+            _retry = new DelayedRetry(RetryInitialize);
         }
+
+        protected virtual int RestartDelayMilliseconds => DefaultRestartDelayMilliseconds;
+
+        protected virtual int StartRetryDelayMilliseconds => DefaultStartRetryDelayMilliseconds;
 
         /// <summary>Creates the NAudio capture for a resolved device (loopback vs mic differ here).</summary>
         protected abstract WasapiCapture CreateCapture(MMDevice device);
@@ -95,18 +123,24 @@ namespace ScreenRecorder.AudioSource
                 if (_disposed)
                     return;
 
+                // This attempt replaces whatever retry was waiting.
+                Interlocked.Increment(ref _initSerial);
+                _retry.Cancel();
+
                 StopCapture();
 
                 MMDevice device = ResolveDevice();
                 if (device == null)
                     return; // No device (e.g. no render endpoint / no mic). Source stays silent.
 
+                WasapiCapture capture = null;
                 try
                 {
+                    // Not active: a device notification follows when it comes back.
                     if (device.State != DeviceState.Active)
                         return;
 
-                    var capture = CreateCapture(device);
+                    capture = CreateCapture(device);
                     var format = capture.WaveFormat;
 
                     _trackedDeviceId = device.ID;
@@ -119,20 +153,36 @@ namespace ScreenRecorder.AudioSource
 
                     capture.DataAvailable += OnDataAvailable;
                     capture.RecordingStopped += OnRecordingStopped;
-                    _capture = capture;
+                    Volatile.Write(ref _capture, capture);
                     capture.StartRecording();
                     IsActive = true;
+                    Log.Note($"{LogName}: capturing '{NameOf(device)}' ({format.SampleRate} Hz, {format.Channels} ch, {format.BitsPerSample} bit)");
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // Device vanished between enumeration and start, exclusive-mode conflict...
+                    Log.Note($"{LogName}: '{NameOf(device)}' could not be started, trying again in {StartRetryDelayMilliseconds} ms", ex);
+
+                    // Device vanished between enumeration and start, exclusive-mode conflict,
+                    // format change under way... Nothing will tell when it works again, so
+                    // look again after a while.
+                    if (_capture == null && capture != null)
+                    {
+                        try { capture.Dispose(); } catch { }
+                    }
+
                     StopCapture();
+                    ScheduleRetry(StartRetryDelayMilliseconds);
                 }
                 finally
                 {
                     device.Dispose(); // capture holds its own reference
                 }
             }
+        }
+
+        private static string NameOf(MMDevice device)
+        {
+            try { return device.FriendlyName; } catch { return "?"; }
         }
 
         private static SampleKind Classify(WaveFormat format)
@@ -243,8 +293,27 @@ namespace ScreenRecorder.AudioSource
         private void OnRecordingStopped(object sender, StoppedEventArgs e)
         {
             // Raised on the capture thread: recovering inline would join this very thread.
-            if (e.Exception != null && !_disposed)
-                ThreadPool.UnsafeQueueUserWorkItem(static state => ((WasapiCaptureBase)state).Initialize(), this);
+            // A capture that was already replaced may still report its end — ignore that one.
+            if (e.Exception == null || _disposed || !ReferenceEquals(sender, Volatile.Read(ref _capture)))
+                return;
+
+            Log.Note($"{LogName}: the capture stopped, opening it again in {RestartDelayMilliseconds} ms", e.Exception);
+            ScheduleRetry(RestartDelayMilliseconds);
+        }
+
+        /// <summary>Opens the capture again later — unless something else did so in the meantime.</summary>
+        private void ScheduleRetry(int delayMilliseconds)
+        {
+            Volatile.Write(ref _retrySerial, Volatile.Read(ref _initSerial));
+            _retry.Schedule(delayMilliseconds);
+        }
+
+        private void RetryInitialize()
+        {
+            // A device notification may have reopened the capture while this was waiting (and
+            // the timer had already fired): leave that capture alone.
+            if (!_disposed && Volatile.Read(ref _retrySerial) == Volatile.Read(ref _initSerial))
+                Initialize();
         }
 
         private void OnDefaultDeviceChanged(WasapiNotify.DefaultDeviceChange change)
@@ -263,7 +332,7 @@ namespace ScreenRecorder.AudioSource
         private void StopCapture()
         {
             var capture = _capture;
-            _capture = null;
+            Volatile.Write(ref _capture, null);
             IsActive = false;
 
             if (capture == null)
@@ -286,6 +355,8 @@ namespace ScreenRecorder.AudioSource
                 _notify = null;
                 StopCapture();
             }
+
+            _retry.Dispose();
 
             // Unregistering waits for in-flight device notifications, and a notification may be
             // waiting for the gate — so never unregister while holding it.

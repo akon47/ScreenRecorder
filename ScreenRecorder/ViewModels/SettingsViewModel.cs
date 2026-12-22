@@ -25,6 +25,9 @@ namespace ScreenRecorder.ViewModels
 
         public RecordingService Recording { get; }
 
+        /// <summary>Whether a new version is known, and the way to it (null where updates do not apply).</summary>
+        public UpdateCoordinator Update { get; }
+
         public IReadOnlyList<ContainerFormat> Formats { get; }
         /// <summary>
         /// The video codecs that can be used right now, each labeled with the encoder that will
@@ -57,11 +60,12 @@ namespace ScreenRecorder.ViewModels
         [ObservableProperty]
         private IReadOnlyList<AudioDeviceInfo> _audioInputDevices = Array.Empty<AudioDeviceInfo>();
 
-        public SettingsViewModel(SettingsStore store, RecordingService recording, IDialogService dialogs)
+        public SettingsViewModel(SettingsStore store, RecordingService recording, IDialogService dialogs, UpdateCoordinator update = null)
         {
             Settings = store?.Settings ?? throw new ArgumentNullException(nameof(store));
             Recording = recording ?? throw new ArgumentNullException(nameof(recording));
             _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
+            Update = update;
 
             Formats = AppSettings.RecordFormats.Select(ContainerFormat.FromFormat).Where(f => f != null).ToArray();
             AudioCodecs = new[]

@@ -429,6 +429,36 @@
                             />
                     </WrapPanel>
                 </Grid>
+                <Grid Margin="0">
+                    <Grid.Style>
+                        <!--  An advanced row — in a build that can update itself.  -->
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource SettingRowStyle}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Settings.AdvancedSettings}" Value="True" />
+                                        <Condition Binding="{Binding Update.IsSupported}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource SettingLabelStyle}" Text="{x:Static properties:Resources.UpdateOptions}" />
+                    <WrapPanel Grid.Column="1">
+                        <CheckBox
+                            Style="{StaticResource SettingCheckBoxStyle}"
+                            Content="{x:Static properties:Resources.CheckForUpdatesAutomatically}"
+                            IsChecked="{Binding Settings.CheckForUpdates, Mode=TwoWay}"
+                            ToolTip="{x:Static properties:Resources.CheckForUpdatesToolTip}"
+                            />
+                    </WrapPanel>
+                </Grid>
 
                 <!--  Shows / hides the advanced rows above. A view switch, not a setting among the others.  -->
                 <Border
@@ -504,6 +534,50 @@
                         Text="{x:Static properties:Resources.HardwareEncoderNotFoundWarning}"
                         TextTrimming="None"
                         TextWrapping="Wrap"
+                        />
+                </Grid>
+            </Border>
+
+            <!--  A new version is available (there only then)  -->
+            <Border
+                Grid.Row="3"
+                Margin="0,8,0,0"
+                Padding="10,5,5,5"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Visibility="{Binding Update.IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                >
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        Style="{StaticResource IconTextBlockStyle}"
+                        Margin="0,0,9,0"
+                        VerticalAlignment="Center"
+                        FontSize="14"
+                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                        Text="{StaticResource Glyph.Update}"
+                        />
+                    <TextBlock
+                        Grid.Column="1"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        VerticalAlignment="Center"
+                        Text="{Binding Update.BannerText}"
+                        />
+                    <Button
+                        Grid.Column="2"
+                        MinWidth="72"
+                        MinHeight="26"
+                        Margin="8,0,0,0"
+                        Padding="10,2,10,3"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Command="{Binding Update.ShowWindowCommand}"
+                        Content="{x:Static properties:Resources.UpdateNow}"
                         />
                 </Grid>
             </Border>

@@ -24,9 +24,10 @@
     theming:WindowBackdrop.Kind="Acrylic"
     >
     <!--
-        "Saved" notification: appears in the corner of the screen when a recording ends, so
-        there is feedback even when the toolbar is minimized (recordings started with the
-        global shortcut). Click it to open the folder with the file selected.
+        The app's notification: appears in the corner of the screen, so there is feedback even
+        when the toolbar is minimized. "Saved" when a recording ends (click: the folder with
+        the file selected), and — rarely — that a new version is available (click: the update
+        window) or has just been installed.
     -->
     <WindowChrome.WindowChrome>
         <WindowChrome
@@ -46,6 +47,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock
+                x:Name="IconText"
                 Style="{StaticResource IconTextBlockStyle}"
                 Margin="0,1,12,0"
                 VerticalAlignment="Top"
@@ -55,6 +57,7 @@
                 />
             <StackPanel Grid.Column="1">
                 <TextBlock
+                    x:Name="TitleText"
                     Style="{StaticResource BodyTextBlockStyle}"
                     FontWeight="SemiBold"
                     Text="{x:Static properties:Resources.RecordingSaved}"

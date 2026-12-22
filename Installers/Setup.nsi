@@ -4,6 +4,11 @@
 ;
 ; The AUTO_INSTALL / AUTO_UNINSTALL blocks are regenerated from publish\x64 by
 ; update-setup-nsi.ps1; do not hand-edit between the markers.
+;
+; Command line:
+;   /S        silent (winget): installs without a window and does NOT start the app.
+;   /UPDATE   the app updating itself: waits for the app to exit, shows nothing but the
+;             progress page, and starts the app again when done. (With /S: no window at all.)
 
 Unicode true
 
@@ -23,6 +28,11 @@ Unicode true
 ; Old MSI (winget 1.1.x and earlier) — removed on install so winget's ARP correlation moves cleanly to NSIS.
 !define LEGACY_MSI_PRODUCTCODE "{EF13AAC9-A649-43B9-9215-11278B23B107}"
 
+; The running app, as App.xaml.cs names it: the mutex exists while an instance runs, and
+; setting the event asks that instance to quit (it finalizes a recording first).
+!define APP_MUTEX "${PRODUCT_NAME}"
+!define APP_QUIT_EVENT "${PRODUCT_NAME}.Quit"
+
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "WordFunc.nsh"
@@ -34,9 +44,13 @@ Unicode true
 !define MUI_ICON "..\ScreenRecorder\icon.ico"
 !define MUI_UNICON "..\ScreenRecorder\icon.ico"
 
+; In update mode only the progress page is shown.
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipPageInUpdateMode
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXE}"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipPageInUpdateMode
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -72,6 +86,69 @@ VIAddVersionKey "FileDescription" "${PRODUCT_DISPLAY} Setup"
 VIAddVersionKey "LegalCopyright" "${PRODUCT_PUBLISHER}"
 
 Var NeedUninstall
+Var UpdateMode
+
+; Closes a running instance: asks it to quit, gives it time to (a recording in progress is
+; finalized, not cut off), then kills whatever is still there — a version that does not know
+; the request, or one that hangs. Not "taskkill /T": that would also end programs the app
+; merely started, like an Explorer window.
+!macro DefineCloseRunningApp un
+Function ${un}CloseRunningApp
+  StrCpy $R1 0                                   ; 1 = someone is on the way out: wait
+  ${If} $UpdateMode == 1
+    StrCpy $R1 1                                 ; the app started this installer and is exiting
+  ${EndIf}
+
+  System::Call 'kernel32::OpenEventW(i 0x0002, i 0, w "${APP_QUIT_EVENT}") p .r0'
+  IntPtrCmp $0 0 ${un}no_event
+    System::Call 'kernel32::SetEvent(p r0)'
+    System::Call 'kernel32::CloseHandle(p r0)'
+    StrCpy $R1 1
+  ${un}no_event:
+
+  ${If} $R1 == 1
+    StrCpy $R0 0
+    ${un}wait_loop:
+      ; Gone = the mutex cannot be found. (Access denied = it is there, under another account.)
+      System::Call 'kernel32::OpenMutexW(i 0x00100000, i 0, w "${APP_MUTEX}") p .r0 ?e'
+      Pop $1
+      IntPtrCmp $0 0 0 ${un}still_running ${un}still_running
+        IntCmp $1 5 ${un}keep_waiting ${un}wait_done ${un}wait_done
+      ${un}still_running:
+        System::Call 'kernel32::CloseHandle(p r0)'
+      ${un}keep_waiting:
+        Sleep 250
+        IntOp $R0 $R0 + 1
+        IntCmp $R0 60 ${un}wait_done ${un}wait_loop ${un}wait_done   ; 15 s at most
+    ${un}wait_done:
+  ${EndIf}
+
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ${PRODUCT_EXE}'
+  Pop $0
+  Sleep 500
+FunctionEnd
+!macroend
+!insertmacro DefineCloseRunningApp ""
+!insertmacro DefineCloseRunningApp "un."
+
+Function SkipPageInUpdateMode
+  ${If} $UpdateMode == 1
+    Abort
+  ${EndIf}
+FunctionEnd
+
+; Starts the app as the logged-on user. The installer runs with administrator rights, and a
+; program it starts directly would run with them too; Explorer hands the request on to the
+; shell that is already running.
+Function LaunchApp
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\${PRODUCT_EXE}"'
+FunctionEnd
+
+Function .onInstSuccess
+  ${If} $UpdateMode == 1
+    Call LaunchApp
+  ${EndIf}
+FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -80,10 +157,15 @@ Function .onInit
   ${EndIf}
   SetRegView 64
 
-  ; Close a running instance (winget upgrades run silently — taskkill is the reliable path).
-  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ${PRODUCT_EXE} /T'
-  Pop $0
-  Sleep 500
+  StrCpy $UpdateMode 0
+  ${GetParameters} $R9
+  ClearErrors
+  ${GetOptions} $R9 "/UPDATE" $R8
+  ${IfNot} ${Errors}
+    StrCpy $UpdateMode 1
+  ${EndIf}
+
+  Call CloseRunningApp
 
   ; Remove the legacy MSI install so winget's correlation moves to the NSIS ARP entry (no duplicate).
   ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${LEGACY_MSI_PRODUCTCODE}" "UninstallString"
@@ -101,6 +183,11 @@ done:
 FunctionEnd
 
 Section "CoreComponents" SEC01
+  ${If} $UpdateMode == 1
+    SetAutoClose true
+    SetDetailsView hide
+  ${EndIf}
+
   ${If} $NeedUninstall == 1
     DetailPrint "Removing previous version..."
     ReadRegStr $0 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString"
@@ -149,14 +236,14 @@ SectionEnd
 
 Function un.onInit
   SetRegView 64
+  StrCpy $UpdateMode 0
   IfSilent +3 0
   MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "Uninstall ${PRODUCT_DISPLAY}?" IDYES +2
   Abort
 FunctionEnd
 
 Section Uninstall
-  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ${PRODUCT_EXE} /T'
-  Pop $0
+  Call un.CloseRunningApp
 
   ; <AUTO_UNINSTALL_START>
   Delete "$INSTDIR\uninst.exe"

@@ -51,7 +51,7 @@ Windows의 밝게 / 어둡게 모드(및 고대비)를 따르며, 지원되는 �
 - MP4, MKV, MOV, MPEG-TS, AVI / H.264, H.265(HEVC), AV1.
 - **NVIDIA NVENC**, **Intel Quick Sync**, **AMD AMF** 하드웨어 인코딩. PC에서 동작하는 하드웨어 인코더가 모두 표시되며, 없으면 자동으로 소프트웨어 인코딩을 사용합니다.
 - **자동 프레임 레이트**(기본값): 실제로 바뀐 프레임만, 디스플레이 주사율 범위 안에서 기록합니다. 멈춰 있는 화면은 용량을 거의 쓰지 않고, 움직임은 부드럽게 남습니다. 고정 프레임 레이트(15 ~ 144 fps, CFR)는 고급 설정에서 고를 수 있습니다.
-- 비트레이트 또는 고정 품질 방식의 레이트 컨트롤.
+- 비트레이트 또는 고정 품질 방식의 레이트 컨트롤. 비트레이트는 상한입니다: 멈춰 있거나 단순한 화면은 훨씬 적게 씁니다.
 - NVIDIA 그래픽 카드에서는 캡처한 프레임이 **GPU를 벗어나지 않고** 인코더로 전달됩니다.
 - 소리와 화면이 하나의 시계를 공유하고 오디오 장치 간 클록 차이를 보정하므로, 긴 녹화에서도 싱크가 유지됩니다.
 - **중단에 안전한 MP4**: 녹화하는 동안 조각 단위로 기록하므로, 프로그램이 죽거나 전원이 나가도 녹화본을 잃지 않습니다.
@@ -64,6 +64,8 @@ Windows의 밝게 / 어둡게 모드(및 고대비)를 따르며, 지원되는 �
 - 한국어와 영어.
 - 설정은 평범한 JSON 파일(`%APPDATA%\ScreenRecorder\settings.json`)입니다. 이전 버전의 설정은 자동으로 가져옵니다.
 - 포터블 빌드: 압축을 풀어 실행하면 되고, 설정은 프로그램 옆 `UserData` 폴더에 저장됩니다.
+- **자동 업데이트**: 새 버전이 나오면 한 번 알려 주고, 한 번 클릭하면 내려받아 설치한 뒤 프로그램을 다시 엽니다. 내려받은 파일은 실행하기 전에 프로그램에 들어 있는 서명 키로 확인합니다. 새 버전 확인은 이 저장소의 릴리스에서 작은 파일 두 개를 받아 오는 것이 전부이고, 사용자나 PC에 대한 정보는 보내지 않습니다. 고급 설정에서 끌 수 있습니다. (포터블 빌드는 다운로드 페이지로 안내합니다.)
+- 설정 옆의 작은 로그(`ScreenRecorder.log`)에 녹화마다 무엇으로 녹화했는지와 무엇이 잘못됐는지를 남깁니다.
 
 ## 💡 시스템 요구사항
 - Windows 10 64비트 버전 1903 이상 (자기 창을 녹화에서 제외하려면 버전 2004 이상). Mica / Acrylic 효과는 Windows 11 22H2 이상.
@@ -100,7 +102,7 @@ dotnet test ScreenRecorder.Tests/ScreenRecorder.Tests.csproj
 dotnet test ScreenRecorder.App.Tests/ScreenRecorder.App.Tests.csproj
 
 # 설치 프로그램과 포터블 zip 빌드 — NSIS(makensis) 필요
-Installers\build_setup.bat 3.2.0
+Installers\build_setup.bat 3.3.0
 ```
 
 | 프로젝트 | 설명 |
@@ -124,4 +126,4 @@ Installers\build_setup.bat 3.2.0
 - 이 프로젝트는 오픈 소스 프로젝트입니다. 누구나 어떤 방식으로든 기여할 수 있습니다.
 
 ## 🐞 버그 신고
-- 버그를 발견하면 GitHub [issues](https://github.com/akon47/ScreenRecorder/issues)에 올려 주세요.
+- 버그를 발견하면 GitHub [issues](https://github.com/akon47/ScreenRecorder/issues)에 올려 주세요. 로그(`%APPDATA%\ScreenRecorder\ScreenRecorder.log`, 포터블 빌드는 `UserData`)를 보면 대개 무슨 일이 있었는지 알 수 있습니다 — 사용자 폴더 이름은 기록하지 않습니다.

@@ -43,6 +43,13 @@ Toolbar rules that came out of use:
   on Windows 11, hence the one-time hint.
 - **The level meter** (`Controls.LevelMeter`, under the time) shows the mix that goes into the
   file, only while recording — metering while idle would keep the microphone open.
+- **A new version shows up quietly** (`UpdateCoordinator`): it is announced once, by the
+  notification a saved recording uses — never while something is recorded, picked or counted
+  down — and after that only where one looks: a dot on the settings button, a line at the
+  bottom of the flyout, and the menu's "Check for updates…" reading "Update to x.y.z". The
+  toolbar gets nothing else. Nothing is downloaded before the user says so; there is no
+  "skip this version" (the announcement comes once anyway). The on/off switch is an advanced
+  setting.
 
 > Respond to the maintainer in **Korean**.
 
@@ -52,8 +59,11 @@ Toolbar rules that came out of use:
 - **Commit / push only when the maintainer asks.** Commit messages are **Korean**
   (e.g. "코드를 정리합니다").
 - Tags are bare `X.Y.Z` (no `v`). Pushing a tag runs `.github/workflows/release.yml`: tests →
-  installer + portable zip → GitHub Release → winget submission. `ci.yml` builds and tests every
-  push / pull request.
+  installer + portable zip → update manifest signed → draft Release → published once every file
+  is uploaded → winget submission. `ci.yml` builds and tests every push / pull request.
+- **Installed copies update themselves from the Releases** (see "Self-update" below), so a
+  release is a promise to them: the installer keeps the name `ScreenRecorder_Setup_v<X.Y.Z>.exe`,
+  the tag stays the bare version, and a release is never published half uploaded or unsigned.
 - GitHub issues: implemented requests are closed by the commit / release that ships them
   (`Closes #N`), not before.
 - Dependencies must stay GPL-3.0 compatible (**no Prism**).
@@ -112,20 +122,25 @@ ScreenRecorder/                  the app (WPF)
                                  LegacySettingsImporter (one-time import of the old XML files)
     RecordingService             the recording workflow (target → countdown → engine → saved)
     RecordingRequestBuilder      pure: settings + resolved target → engine RecordingOptions
+    Update/                      UpdateService (look for / download / start the installer),
+                                 UpdateVerifier (signed manifest), UpdateCoordinator (when to
+                                 check, how to tell the user)
+    FileLog                      ScreenRecorder.log next to the settings (the engine's IEngineLog)
     ShortcutService              global hotkeys      CaptureExclusionService   own windows out of the picture
     ClickHighlightService        click rings         DialogService (IDialogService) every dialog / picker
     TrayIconService              notification-area icon (hide / restore / state badge)
   Controls/                      LevelMeter (audio level under the time)
-  ViewModels/                    MainViewModel, SettingsViewModel (CommunityToolkit.Mvvm)
+  ViewModels/                    MainViewModel, SettingsViewModel, UpdateViewModel (CommunityToolkit.Mvvm)
   Views/                         MainWindow (toolbar), SettingsFlyout, ToastWindow, MessageDialog,
-                                 RecordingFrameWindow, ClickRingWindow
+                                 UpdateWindow, RecordingFrameWindow, ClickRingWindow
   Region/                        on-screen picker: one overlay window PER MONITOR (see Gotchas)
   Shortcut/                      shortcut editor, GlobalHotKey, KeyGestureFormatter
   Theming/                       ThemeManager (light / dark / high contrast tokens, accent),
                                  WindowBackdrop (Mica / Acrylic, corners), RenderModeHelper
   Themes/                        Tokens.{Dark,Light,HighContrast}.xaml + Controls.xaml (all styles)
 ScreenRecorder.Engine/           capture, audio, encode, mux — no UI
-  Encoder/                       ScreenEncoder (facade the app talks to), RecordingOptions
+  Encoder/                       ScreenEncoder (facade the app talks to), RecordingOptions,
+                                 IEngineLog (notes for the app's log)
   VideoSource/                   WgcCapture, PacedClock / FrameGrid, FrameEmissionPolicy,
                                  CaptureLayout (which part of which monitor goes where), ScreenVideoSource
   DirectX/                       Direct3D11Device, FrameConverter (VideoProcessor: crop / scale /
@@ -137,7 +152,8 @@ ScreenRecorder.Engine/           capture, audio, encode, mux — no UI
   Native/ Codecs/ Timing/ Data/  HardwareEncoders, MediaFormat, enums, clocks, pools, queues
 ScreenRecorder.Tests/            engine tests        ScreenRecorder.App.Tests/   app tests
 ScreenRecorder.EncoderHarness/   console harness (not shipped)
-Installers/                      NSIS installer + portable zip scripts
+Installers/                      NSIS installer + portable zip scripts; sign-update.ps1,
+                                 new-update-key.ps1, update-keys/*.pub (built into the app)
 .github/                         ci.yml, release.yml, actions/fetch-ffmpeg
 docs/images/                     README images
 ```
@@ -154,7 +170,15 @@ every new setting gets a default, a `Validate()` rule and a round-trip test.
 **One clock.** A single QPC `t0` is taken at record start and given to video and audio.
 Video frames sit on an ideal grid (`FrameGrid`: index k ↔ `t0 + k / rate`), audio timestamps are
 derived from the sample count; the muxer rescales both. Pause shifts the reference, so paused
-time is not in the file.
+time is not in the file — and both pacing threads read *when* and *for how long* from the same
+`RecordingClock` (`GetPauseState`). Each timing the pause by when its own thread noticed it
+shifts sound against picture by a few milliseconds per pause, adding up.
+
+**Audio never loses time.** The audio timeline is the sample count, so a sample that goes
+missing pulls everything after it ahead of the picture for good. A block the stalled pipeline
+cannot take is therefore replaced by silence (`Recorder.PushAudioFrame`), and a capture buffer
+starts — and restarts after running dry — only with a cushion in hand (`SourceTimeline`), so
+sound that begins after silence comes out whole instead of in pieces.
 
 **Frame emission** (`FrameEmissionPolicy`) is the only place that decides what a grid tick does:
 - *Fixed rate* = CFR: exactly one frame per tick; a late or unchanged tick repeats the last picture.
@@ -175,7 +199,10 @@ pipelined 2-slot staging readback. Every step has a fallback (GPU input → CPU 
 encoder) and the app shows which encoder is really in use.
 
 **Failure containment.** Capture, encode and mux failures raise `Faulted` / `Interrupted`
-events and end the recording with a finalized file; they never take the process down.
+events and end the recording with a finalized file; they never take the process down. What was
+contained is written down: every fall-back, device failure and interruption goes to
+`IEngineLog` (a few lines per recording, never per frame; file names without their folders —
+logs get posted in public issues).
 
 **Files.** MP4 / MOV are written *hybrid fragmented* (playable after a crash, regular MP4 once
 finalized) and every completed fragment is flushed to disk; other containers are flushed once a
@@ -193,7 +220,9 @@ with device selection (microphone toggle on the toolbar) · audio level meter ·
 countdown (0/3/5/10 s) · pick first and start later (optional; default records right away) ·
 pause / resume · **GIF recording** (rate, size) · global shortcuts
 (start, pause, stop, area: Alt+Shift+R, GIF: Alt+Shift+G) · hide to the notification area,
-restore by tray click or second launch · saved notification · JSON settings with import of the old XML files · portable mode (`portable`
+restore by tray click or second launch · saved notification · self-update from the GitHub
+Releases (signed manifest; installer in `/UPDATE` mode; the portable copy is pointed to the
+download page) · diagnostic log · JSON settings with import of the old XML files · portable mode (`portable`
 marker next to the exe → `UserData\`; the portable zip ships the marker, the installer must
 NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
 
@@ -223,8 +252,13 @@ NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
   NVIDIA codec SDK headers FFmpeg was compiled with (FFmpeg 8.1 → driver 570.0). The READMEs
   state it, and a test compares them with the value inside the shipped `avcodec` DLL — update
   both READMEs whenever the FFmpeg build changes.
-- **NVENC rate control uses the `rc` option** (`cbr` / `vbr`); the older boolean `cbr` option
-  does not exist for AV1. H.264 on NVENC is limited to 4096 px width — wider captures (all
+- **NVENC rate control uses the `rc` option**; the older boolean `cbr` option does not exist
+  for AV1. The "Bitrate" mode is `vbr` capped at the bitrate, not `cbr`: in constant-bitrate
+  mode the H.264 encoder pads every frame up to the rate (whatever `cbr_padding` says), so a
+  still desktop cost the full bitrate — measured 4.0 Mbps against 0.17.
+- **`tune zerolatency` on libx264 / libx265 is about crash safety, not latency.** Without it
+  the encoder holds a dozen frames back; with a still screen (one keep-alive frame a second)
+  those are a dozen seconds missing from the file after a crash. H.264 on NVENC is limited to 4096 px width — wider captures (all
   displays) fall back automatically.
 - **Hardware encoders are probed by really opening them** (`HardwareEncoders.Detect`, in the
   background at start-up); availability is machine dependent, so every path keeps its software
@@ -240,7 +274,9 @@ NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
   outline of the *whole* rectangle clipped to its own part; drawing the outline of its part
   would put a line on the seam between the monitors.
 - **WASAPI capture restart** (device change) must not block the audio callback thread; restart
-  is serialized by an init gate.
+  is serialized by an init gate. A capture that stops with an error or cannot be started is
+  opened again *after a pause* (`DelayedRetry`): a format change invalidates the stream without
+  any device notification following, and right then the device often cannot be opened yet.
 - **winget submission needs the maintainer's fork of `winget-pkgs` to be syncable.** The
   release workflow's winget job first syncs that fork with upstream; when upstream changed a
   workflow file, GitHub refuses the sync unless `WINGET_TOKEN` has the `workflow` scope
@@ -254,6 +290,44 @@ NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
   `DisplayName=ScreenRecorder`, `Publisher=kimhwan`, and remove the legacy MSI
   (`{EF13AAC9-A649-43B9-9215-11278B23B107}`) in `.onInit`; the manifest carries
   `AppsAndFeaturesEntries` for correlation. Releases are unsigned for now (code signing deferred).
+  `/S` never starts the app (winget); only `/UPDATE` does.
+- **The installer runs elevated; nothing it starts may inherit that.** The app is started
+  through `explorer.exe` (`LaunchApp`), from the finish page and after an update alike. For
+  the same reason the "updated" notification is not a command-line flag: the app compares its
+  version with `AppSettings.LastRunVersion`.
+- **The installer asks the app to quit before it kills it**: it sets the `ScreenRecorder.Quit`
+  event (`App.QuitEventName`), waits for the single-instance mutex to go, and only then uses
+  `taskkill` — without `/T`, which would also end programs the app merely started. Killed
+  outright, a running recording is not finalized. A test keeps the names in Setup.nsi and the
+  app in step.
+
+## Self-update
+
+`UpdateService` looks at the newest published release through the address that always leads
+there (`…/releases/latest/download/update.json` + `.sig` — no API, no rate limit), verifies
+the manifest's signature (`UpdateVerifier`: ECDSA P-256, public keys from
+`Installers\update-keys\*.pub` built into the app), downloads the installer the manifest names
+and checks size and SHA-256, then starts it with `/UPDATE` and the app closes. The installer
+waits for the app, shows only its progress page, and starts the app again.
+
+- **The signature is the only thing between a swapped download and a program running with
+  administrator rights** (the installer is not code-signed). Never add a way around a failed
+  verification, and never run a file that was closed after it was checked (`VerifiedInstaller`
+  keeps it open).
+- **Keys.** `Installers\new-update-key.ps1` creates the key pair: the public key is committed,
+  the private key goes straight into the repository secret `UPDATE_SIGNING_KEY` and exists
+  nowhere else — lose it and installed copies cannot update, hence the optional reserve key
+  (`-ReserveKeyFile`). A key is replaced by first shipping a version that also knows the new
+  public key, signed with the old one. Without any `.pub` file the build offers no updates
+  (`IUpdateService.IsSupported`) and the workflow signs nothing.
+- **Nothing is installed while a recording is under way** — checked before the download and
+  again before the installer is started (the shortcuts work whatever window is open).
+- **Per-machine install = one Windows permission prompt per update.** Declining it is a
+  cancellation, not an error; the app stays open.
+- **The portable copy** only gets the notification and the download page.
+- Not verifiable by tests here: the round trip through the real installer (permission prompt,
+  files replaced, app restarted). Check it by hand when Setup.nsi's update mode changes — build
+  two versions with a test key (`-p:UpdateTestKey=<file.pub>`).
 
 ## Conventions
 

@@ -15,7 +15,7 @@
     <!-- Version is stamped from -p:Version at release (build_setup.bat / release.yml);
          this is the local default. AssemblyInfo.cs keeps only the attributes the SDK
          does not generate (ThemeInfo / DPI / ComVisible). -->
-    <Version>3.2.0</Version>
+    <Version>3.3.0</Version>
     <!--
       Runtime tuning for a recorder: concurrent (background) GC so collections do not stall the
       capture/encode threads, tiered PGO for the hot paths. Workstation GC (not Server): this is
@@ -38,6 +38,16 @@
   <ItemGroup>
     <!-- Lets the test project reach internal helpers. -->
     <InternalsVisibleTo Include="ScreenRecorder.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The public keys the app verifies its own updates with (Services\Update\UpdateVerifier.cs),
+      created by Installers\new-update-key.ps1. Without any, the build offers no updates.
+      A test build can be given an extra key: -p:UpdateTestKey=<path to a .pub file>.
+    -->
+    <EmbeddedResource Include="..\Installers\update-keys\*.pub" LogicalName="UpdateKey.%(Filename)" Link="UpdateKeys\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(UpdateTestKey)" LogicalName="UpdateKey.Test" Link="UpdateKeys\test.pub" Condition="'$(UpdateTestKey)' != ''" />
   </ItemGroup>
 
   <ItemGroup>

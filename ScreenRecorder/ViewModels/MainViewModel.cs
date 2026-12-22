@@ -27,6 +27,9 @@ namespace ScreenRecorder.ViewModels
 
         public SettingsViewModel SettingsViewModel { get; }
 
+        /// <summary>Whether a new version is known, and the way to it (null where updates do not apply).</summary>
+        public UpdateCoordinator Update { get; }
+
         // Shortcuts exposed for the context menu's gesture texts.
         public ShortcutBinding StartShortcut { get; }
         public ShortcutBinding PauseShortcut { get; }
@@ -47,8 +50,9 @@ namespace ScreenRecorder.ViewModels
         private string _recordingInfo;
 
         public MainViewModel(RecordingService recording, SettingsStore store, SettingsViewModel settingsViewModel,
-            ShortcutService shortcuts, IDialogService dialogs)
+            ShortcutService shortcuts, IDialogService dialogs, UpdateCoordinator update = null)
         {
+            Update = update;
             Recording = recording ?? throw new ArgumentNullException(nameof(recording));
             Settings = store?.Settings ?? throw new ArgumentNullException(nameof(store));
             SettingsViewModel = settingsViewModel ?? throw new ArgumentNullException(nameof(settingsViewModel));

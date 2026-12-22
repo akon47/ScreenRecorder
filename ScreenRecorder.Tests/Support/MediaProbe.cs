@@ -44,6 +44,10 @@ namespace ScreenRecorder.Tests.Support
         public string AudioCodec = "(none)";
         public int Width;
         public int Height;
+
+        /// <summary>The video stream's codec profile (FFmpeg's number: H.264 Main 77, High 100...).</summary>
+        public int VideoProfile;
+
         public int SampleRate;
         public int Channels;
 
@@ -96,6 +100,7 @@ namespace ScreenRecorder.Tests.Support
                         info.VideoCodec = ffmpeg.avcodec_get_name(par->codec_id);
                         info.Width = par->width;
                         info.Height = par->height;
+                        info.VideoProfile = par->profile;
                         if (stream->avg_frame_rate.num > 0 && stream->avg_frame_rate.den > 0)
                             info.AverageFrameRate = stream->avg_frame_rate.num / (double)stream->avg_frame_rate.den;
                     }
@@ -145,6 +150,36 @@ namespace ScreenRecorder.Tests.Support
             }
 
             return info;
+        }
+
+        /// <summary>
+        /// The color description the CONTAINER carries for the first video stream (MP4 'colr',
+        /// Matroska Colour). The stream is deliberately not analyzed, so nothing found in the
+        /// bitstream fills the values in.
+        /// </summary>
+        public static (AVColorRange Range, AVColorSpace Space, AVColorPrimaries Primaries, AVColorTransferCharacteristic Transfer)
+            ReadContainerColor(string path)
+        {
+            AVFormatContext* fmt = null;
+            if (ffmpeg.avformat_open_input(&fmt, path, null, null) < 0)
+                Assert.Fail($"Could not open '{path}'.");
+
+            try
+            {
+                for (int i = 0; i < fmt->nb_streams; i++)
+                {
+                    AVCodecParameters* par = fmt->streams[i]->codecpar;
+                    if (par->codec_type == AVMediaType.AVMEDIA_TYPE_VIDEO)
+                        return (par->color_range, par->color_space, par->color_primaries, par->color_trc);
+                }
+
+                Assert.Fail($"'{path}' has no video stream.");
+                return default;
+            }
+            finally
+            {
+                ffmpeg.avformat_close_input(&fmt);
+            }
         }
 
         private static double ToSeconds(long timestamp, AVRational timeBase)

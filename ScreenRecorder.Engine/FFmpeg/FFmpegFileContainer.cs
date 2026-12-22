@@ -124,6 +124,14 @@ namespace MediaEncoder
             _vCtx->time_base = new AVRational { num = video.FpsDenominator, den = video.FpsNumerator };
             _vCtx->framerate = new AVRational { num = video.FpsNumerator, den = video.FpsDenominator };
             _vCtx->pix_fmt = video.PixelFormat;
+
+            // The encoder writes the color description into the bitstream; the container has
+            // its own place for it (MP4 'colr', Matroska Colour) that some players and editors
+            // read instead — without it they guess from the picture size.
+            _vCtx->color_range = video.ColorRange;
+            _vCtx->colorspace = video.ColorSpace;
+            _vCtx->color_primaries = video.ColorPrimaries;
+            _vCtx->color_trc = video.ColorTransfer;
             if (GlobalHeader)
                 _vCtx->flags |= ffmpeg.AV_CODEC_FLAG_GLOBAL_HEADER;
 

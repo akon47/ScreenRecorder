@@ -36,6 +36,9 @@ namespace ScreenRecorder.AppTests.Settings
             Assert.IsTrue(s.RecordSystemAudio);
             Assert.IsFalse(s.RecordMicrophone);
             Assert.IsFalse(s.AdvancedSettings);
+            Assert.IsTrue(s.CheckForUpdates, "updates are looked for unless the user turns that off");
+            Assert.AreEqual(string.Empty, s.NotifiedUpdateVersion);
+            Assert.AreEqual(string.Empty, s.LastRunVersion);
             Assert.AreEqual(AppSettings.DefaultGifFrameRate, s.GifFrameRate);
             Assert.AreEqual(AppSettings.DefaultGifScalePercent, s.GifScalePercent);
             Assert.AreEqual(AppSettings.CurrentVersion, s.Version);
@@ -71,6 +74,9 @@ namespace ScreenRecorder.AppTests.Settings
                 RecordMicrophone = true,
                 SystemAudioDevice = "{out}",
                 MicrophoneDevice = "{in}",
+                CheckForUpdates = false,
+                NotifiedUpdateVersion = "3.4.0",
+                LastRunVersion = "3.3.1",
             };
             original.Shortcuts["startRecording"] = new ShortcutSetting { Key = Key.F9, Modifiers = ModifierKeys.Control | ModifierKeys.Shift };
 
@@ -102,6 +108,9 @@ namespace ScreenRecorder.AppTests.Settings
             Assert.IsTrue(copy.RecordMicrophone);
             Assert.AreEqual("{out}", copy.SystemAudioDevice);
             Assert.AreEqual("{in}", copy.MicrophoneDevice);
+            Assert.IsFalse(copy.CheckForUpdates);
+            Assert.AreEqual("3.4.0", copy.NotifiedUpdateVersion);
+            Assert.AreEqual("3.3.1", copy.LastRunVersion);
             Assert.AreEqual(Key.F9, copy.Shortcuts["startRecording"].Key);
             Assert.AreEqual(ModifierKeys.Control | ModifierKeys.Shift, copy.Shortcuts["startRecording"].Modifiers);
         }
@@ -162,6 +171,23 @@ namespace ScreenRecorder.AppTests.Settings
             Assert.AreEqual(string.Empty, s.MicrophoneDevice);
             Assert.AreEqual(string.Empty, s.RecordDirectory);
             Assert.IsNotNull(s.Shortcuts);
+        }
+
+        [TestMethod]
+        [DataRow("\"3.4.0\"", "3.4.0")]
+        [DataRow("\"\"", "")]
+        [DataRow("null", "")]
+        [DataRow("\"latest\"", "")]
+        [DataRow("\"3.4\"", "")]
+        [DataRow("\"3.4.0.1\"", "")]
+        [DataRow("\"..\\\\x\"", "")]
+        public void Deserialize_VersionValues_AreAVersionOrEmpty(string json, string expected)
+        {
+            AppSettings s = SettingsStore.Deserialize(
+                "{ \"notifiedUpdateVersion\": " + json + ", \"lastRunVersion\": " + json + " }");
+
+            Assert.AreEqual(expected, s.NotifiedUpdateVersion);
+            Assert.AreEqual(expected, s.LastRunVersion);
         }
 
         [TestMethod]

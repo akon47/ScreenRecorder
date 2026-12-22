@@ -29,6 +29,7 @@
     <sys:String x:Key="Glyph.Error">&#xEA39;</sys:String>
     <sys:String x:Key="Glyph.Completed">&#xE930;</sys:String>
     <sys:String x:Key="Glyph.Delete">&#xE711;</sys:String>
+    <sys:String x:Key="Glyph.Update">&#xE896;</sys:String>
 
     <!--
         The three capture modes of the on-screen selector have no good system glyph, so they are

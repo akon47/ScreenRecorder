@@ -177,6 +177,26 @@
                     <TextBlock Style="{StaticResource IconTextBlockStyle}" FontSize="13" Text="{StaticResource Glyph.Keyboard}" />
                 </MenuItem.Icon>
             </MenuItem>
+            <!--  "Check for updates…" — reads "Update to x.y.z" once a new version is known.  -->
+            <MenuItem
+                Header="{Binding Update.MenuText}"
+                Command="{Binding Update.ShowWindowCommand}"
+                Visibility="{Binding Update.IsSupported, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                >
+                <MenuItem.Icon>
+                    <TextBlock FontSize="13" Text="{StaticResource Glyph.Update}">
+                        <TextBlock.Style>
+                            <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource IconTextBlockStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Update.IsUpdateAvailable}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </MenuItem.Icon>
+            </MenuItem>
             <Separator />
             <MenuItem
                 Header="{x:Static properties:Resources.Exit}"
@@ -522,6 +542,23 @@
                     Checked="SettingsButton_Checked"
                     Unchecked="SettingsButton_Unchecked"
                     ToolTip="{x:Static properties:Resources.EncoderSettings}"
+                    />
+
+                <!--
+                    A new version is available: a dot on the settings button — the way to it
+                    is in the settings flyout. Nothing else on the toolbar changes.
+                -->
+                <Ellipse
+                    x:Name="UpdateDot"
+                    Grid.Row="1"
+                    Width="7"
+                    Height="7"
+                    Margin="0,8,6,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                    IsHitTestVisible="False"
+                    Visibility="{Binding Update.IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
                     />
             </Grid>
         </Grid>

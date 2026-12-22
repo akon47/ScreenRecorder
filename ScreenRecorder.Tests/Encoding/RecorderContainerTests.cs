@@ -129,6 +129,42 @@ namespace ScreenRecorder.Tests.Encoding
             Assert.IsTrue(probe.VideoKeyFrames[0], "the file must start with a keyframe");
         }
 
+        /// <summary>
+        /// The color description is in the container too, not only in the bitstream: players
+        /// and editors that read the container's copy otherwise guess from the picture size.
+        /// It follows what the converter produces — BT.709 from 720 lines up, BT.601 below.
+        /// </summary>
+        [TestMethod, Timeout(120_000)]
+        [DataRow("mp4", "mp4", 1280, 720)]
+        [DataRow("matroska", "mkv", 1280, 720)]
+        [DataRow("mov", "mov", 1280, 720)]
+        [DataRow("mp4", "mp4", 320, 240)]
+        [DataRow("matroska", "mkv", 320, 240)]
+        public void ContainerCarriesTheColorDescription(string format, string extension, int width, int height)
+        {
+            string path = PathFor($"color-{height}." + extension);
+
+            using (var recorder = new Recorder(path, format, SoftwareVideo(Fps, width: width, height: height), null))
+            {
+                recorder.Start();
+                for (int i = 0; i < 10; i++)
+                    RecorderFeed.SubmitPattern(recorder, width, height, i, i);
+                recorder.Stop();
+                Assert.IsTrue(recorder.CompletedSuccessfully);
+            }
+
+            var color = MediaProbe.ReadContainerColor(path);
+            bool hd = height >= 720;
+            // QuickTime's color atom ('nclc') has no field for the range.
+            if (format != "mov")
+                Assert.AreEqual(FFmpeg.AutoGen.AVColorRange.AVCOL_RANGE_MPEG, color.Range, "range");
+            Assert.AreEqual(hd ? FFmpeg.AutoGen.AVColorSpace.AVCOL_SPC_BT709 : FFmpeg.AutoGen.AVColorSpace.AVCOL_SPC_SMPTE170M, color.Space, "matrix");
+            Assert.AreEqual(hd ? FFmpeg.AutoGen.AVColorPrimaries.AVCOL_PRI_BT709 : FFmpeg.AutoGen.AVColorPrimaries.AVCOL_PRI_SMPTE170M, color.Primaries, "primaries");
+            Assert.AreEqual(
+                hd ? FFmpeg.AutoGen.AVColorTransferCharacteristic.AVCOL_TRC_BT709 : FFmpeg.AutoGen.AVColorTransferCharacteristic.AVCOL_TRC_SMPTE170M,
+                color.Transfer, "transfer");
+        }
+
         [TestMethod, Timeout(120_000)]
         [DataRow("mp4", "mp4")]
         [DataRow("matroska", "mkv")]
