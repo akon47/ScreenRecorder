@@ -51,7 +51,7 @@ materials where available.
 - MP4, MKV, MOV, MPEG-TS or AVI; H.264, H.265 (HEVC) or AV1.
 - Hardware encoding with **NVIDIA NVENC**, **Intel Quick Sync** and **AMD AMF**; every hardware encoder that works on your PC is offered, with an automatic software fallback.
 - **Automatic frame rate** (default): only frames that actually changed are recorded, at up to the display's rate. A still screen costs almost nothing; motion stays smooth. Fixed rates (15 – 144 fps, constant frame rate) are available in the advanced settings.
-- Bitrate or constant-quality rate control.
+- Bitrate or constant-quality rate control. The bitrate is a ceiling: a still or simple picture takes far less.
 - On NVIDIA cards frames go from capture to the encoder **without leaving the GPU**.
 - Sound and picture share one clock, and clock drift between audio devices is corrected, so long recordings stay in sync.
 - **Crash-safe MP4**: the file is written in fragments while recording, so a crash or power cut does not cost you the recording.
@@ -64,6 +64,8 @@ materials where available.
 - English and Korean.
 - Settings are a plain JSON file (`%APPDATA%\ScreenRecorder\settings.json`). Settings of earlier versions are imported automatically.
 - Portable build: unzip and run; settings stay in a `UserData` folder next to the program.
+- **Updates itself**: a new version is announced once, and one click downloads it, installs it and opens the app again. Before the download is run it is checked against a signature the app carries. Looking for a version fetches two small files from this repository's releases and sends nothing about you or your PC; it can be switched off in the advanced settings. (The portable build points you to the download page instead.)
+- A small log next to the settings (`ScreenRecorder.log`) notes what each recording was made with and what went wrong.
 
 ## 💡 System requirements
 - Windows 10 64-bit version 1903 or newer (version 2004+ to keep the recorder's own window out of recordings). Windows 11 22H2+ for the Mica / Acrylic look.
@@ -124,4 +126,4 @@ Installers\build_setup.bat 3.2.0
 - This project is an open source project. Anyone can contribute in any way.
 
 ## 🐞 Bug Report
-- If you find a bug, please report to us posting [issues](https://github.com/akon47/ScreenRecorder/issues) on GitHub.
+- If you find a bug, please report to us posting [issues](https://github.com/akon47/ScreenRecorder/issues) on GitHub. The log (`%APPDATA%\ScreenRecorder\ScreenRecorder.log`; `UserData` for the portable build) usually tells what happened — the name of your user folder is left out of it.
