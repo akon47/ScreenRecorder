@@ -244,7 +244,7 @@
     <value>Rate Control</value>
   </data>
   <data name="QualityModeBitrate" xml:space="preserve">
-    <value>Bitrate (CBR)</value>
+    <value>Bitrate</value>
   </data>
   <data name="QualityModeHigh" xml:space="preserve">
     <value>Constant Quality - High</value>
@@ -413,5 +413,74 @@
   </data>
   <data name="RecordOnSelectionToolTip" xml:space="preserve">
     <value>Recording starts as soon as you pick an area, window or display. Turn this off to pick first and start when you are ready — with the record button, or the same shortcut again.</value>
+  </data>
+  <data name="UpdateCheckMenu" xml:space="preserve">
+    <value>Check for updates…</value>
+  </data>
+  <data name="UpdateToVersionFormat" xml:space="preserve">
+    <value>Update to {0}</value>
+  </data>
+  <data name="UpdateAvailableFormat" xml:space="preserve">
+    <value>Version {0} is available</value>
+  </data>
+  <data name="UpdateNow" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="UpdateClickToUpdate" xml:space="preserve">
+    <value>Click to update</value>
+  </data>
+  <data name="UpdateChecking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="UpdateUpToDateFormat" xml:space="preserve">
+    <value>You have the latest version ({0}).</value>
+  </data>
+  <data name="UpdateDownloadingFormat" xml:space="preserve">
+    <value>Downloading version {0}…</value>
+  </data>
+  <data name="UpdateStarting" xml:space="preserve">
+    <value>Starting the installer…</value>
+  </data>
+  <data name="UpdateCheckFailed" xml:space="preserve">
+    <value>Could not check for updates. Check your internet connection and try again.</value>
+  </data>
+  <data name="UpdateDownloadFailed" xml:space="preserve">
+    <value>The update could not be downloaded. Try again in a while.</value>
+  </data>
+  <data name="UpdateNotVerified" xml:space="preserve">
+    <value>The downloaded update could not be verified, so it was not installed.</value>
+  </data>
+  <data name="UpdateBusyRecording" xml:space="preserve">
+    <value>Finish the recording before updating.</value>
+  </data>
+  <data name="UpdateRetry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="UpdatePortableHint" xml:space="preserve">
+    <value>This is the portable version: get the new one from the download page.</value>
+  </data>
+  <data name="UpdateOpenDownloadPage" xml:space="preserve">
+    <value>Open download page</value>
+  </data>
+  <data name="UpdateReleaseNotes" xml:space="preserve">
+    <value>What's new</value>
+  </data>
+  <data name="UpdateInstallHint" xml:space="preserve">
+    <value>The app closes, updates and opens again by itself.</value>
+  </data>
+  <data name="UpdatedToFormat" xml:space="preserve">
+    <value>Updated to version {0}</value>
+  </data>
+  <data name="UpdateOptions" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="CheckForUpdatesAutomatically" xml:space="preserve">
+    <value>Check automatically</value>
+  </data>
+  <data name="CheckForUpdatesToolTip" xml:space="preserve">
+    <value>Looks for a new version when the app starts and every few hours. Nothing is installed without asking.</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
   </data>
 </root>

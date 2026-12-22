@@ -439,7 +439,7 @@ namespace ScreenRecorder.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Bitrate (CBR).
+        ///   Looks up a localized string similar to Bitrate.
         /// </summary>
         public static string QualityModeBitrate {
             get {
@@ -948,6 +948,213 @@ namespace ScreenRecorder.Properties {
         public static string RecordOnSelectionToolTip {
             get {
                 return ResourceManager.GetString("RecordOnSelectionToolTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check for updates….
+        /// </summary>
+        public static string UpdateCheckMenu {
+            get {
+                return ResourceManager.GetString("UpdateCheckMenu", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Update to {0}.
+        /// </summary>
+        public static string UpdateToVersionFormat {
+            get {
+                return ResourceManager.GetString("UpdateToVersionFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Version {0} is available.
+        /// </summary>
+        public static string UpdateAvailableFormat {
+            get {
+                return ResourceManager.GetString("UpdateAvailableFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Update.
+        /// </summary>
+        public static string UpdateNow {
+            get {
+                return ResourceManager.GetString("UpdateNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Click to update.
+        /// </summary>
+        public static string UpdateClickToUpdate {
+            get {
+                return ResourceManager.GetString("UpdateClickToUpdate", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Checking for updates….
+        /// </summary>
+        public static string UpdateChecking {
+            get {
+                return ResourceManager.GetString("UpdateChecking", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You have the latest version ({0})..
+        /// </summary>
+        public static string UpdateUpToDateFormat {
+            get {
+                return ResourceManager.GetString("UpdateUpToDateFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading version {0}….
+        /// </summary>
+        public static string UpdateDownloadingFormat {
+            get {
+                return ResourceManager.GetString("UpdateDownloadingFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Starting the installer….
+        /// </summary>
+        public static string UpdateStarting {
+            get {
+                return ResourceManager.GetString("UpdateStarting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Could not check for updates. Check your internet connection and try again..
+        /// </summary>
+        public static string UpdateCheckFailed {
+            get {
+                return ResourceManager.GetString("UpdateCheckFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The update could not be downloaded. Try again in a while..
+        /// </summary>
+        public static string UpdateDownloadFailed {
+            get {
+                return ResourceManager.GetString("UpdateDownloadFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The downloaded update could not be verified, so it was not installed..
+        /// </summary>
+        public static string UpdateNotVerified {
+            get {
+                return ResourceManager.GetString("UpdateNotVerified", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Finish the recording before updating..
+        /// </summary>
+        public static string UpdateBusyRecording {
+            get {
+                return ResourceManager.GetString("UpdateBusyRecording", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Try again.
+        /// </summary>
+        public static string UpdateRetry {
+            get {
+                return ResourceManager.GetString("UpdateRetry", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This is the portable version: get the new one from the download page..
+        /// </summary>
+        public static string UpdatePortableHint {
+            get {
+                return ResourceManager.GetString("UpdatePortableHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open download page.
+        /// </summary>
+        public static string UpdateOpenDownloadPage {
+            get {
+                return ResourceManager.GetString("UpdateOpenDownloadPage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to What's new.
+        /// </summary>
+        public static string UpdateReleaseNotes {
+            get {
+                return ResourceManager.GetString("UpdateReleaseNotes", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The app closes, updates and opens again by itself..
+        /// </summary>
+        public static string UpdateInstallHint {
+            get {
+                return ResourceManager.GetString("UpdateInstallHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Updated to version {0}.
+        /// </summary>
+        public static string UpdatedToFormat {
+            get {
+                return ResourceManager.GetString("UpdatedToFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Updates.
+        /// </summary>
+        public static string UpdateOptions {
+            get {
+                return ResourceManager.GetString("UpdateOptions", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check automatically.
+        /// </summary>
+        public static string CheckForUpdatesAutomatically {
+            get {
+                return ResourceManager.GetString("CheckForUpdatesAutomatically", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Looks for a new version when the app starts and every few hours. Nothing is installed without asking..
+        /// </summary>
+        public static string CheckForUpdatesToolTip {
+            get {
+                return ResourceManager.GetString("CheckForUpdatesToolTip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Close.
+        /// </summary>
+        public static string Close {
+            get {
+                return ResourceManager.GetString("Close", resourceCulture);
             }
         }
     }

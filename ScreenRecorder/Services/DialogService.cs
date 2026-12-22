@@ -5,6 +5,7 @@ using System.IO;
 using System.Windows;
 using ScreenRecorder.Region;
 using ScreenRecorder.Shortcut;
+using ScreenRecorder.ViewModels;
 using ScreenRecorder.Views;
 
 namespace ScreenRecorder.Services
@@ -35,6 +36,21 @@ namespace ScreenRecorder.Services
 
         /// <summary>Briefly tells the user a recording was saved (click opens its folder).</summary>
         void ShowSavedNotification(string filePath);
+
+        /// <summary>Tells the user, once, that <paramref name="version"/> is available (click: <paramref name="onClick"/>).</summary>
+        void ShowUpdateNotification(string version, Action onClick);
+
+        /// <summary>Briefly tells the user the app now runs <paramref name="version"/>.</summary>
+        void ShowUpdatedNotification(string version);
+
+        /// <summary>
+        /// Opens the update window on <paramref name="viewModel"/> and starts it; when one is
+        /// open already, that one comes to the front instead.
+        /// </summary>
+        void ShowUpdateWindow(UpdateViewModel viewModel);
+
+        /// <summary>Opens a web page in the default browser.</summary>
+        void OpenUrl(string url);
     }
 
     public sealed class DialogService : IDialogService
@@ -111,6 +127,63 @@ namespace ScreenRecorder.Services
             }
             catch
             {
+            }
+        }
+
+        public void ShowUpdateNotification(string version, Action onClick)
+        {
+            try
+            {
+                ToastWindow.ShowUpdateAvailable(version, onClick);
+            }
+            catch
+            {
+            }
+        }
+
+        public void ShowUpdatedNotification(string version)
+        {
+            try
+            {
+                ToastWindow.ShowUpdated(version);
+            }
+            catch
+            {
+            }
+        }
+
+        private UpdateWindow _updateWindow;
+
+        public void ShowUpdateWindow(UpdateViewModel viewModel)
+        {
+            if (_updateWindow != null)
+            {
+                _updateWindow.Activate();
+                return;
+            }
+
+            var window = new UpdateWindow(viewModel);
+            window.Closed += (s, e) => _updateWindow = null;
+            _updateWindow = window;
+            window.Show();
+            window.Activate();
+
+            _ = viewModel.StartAsync();
+        }
+
+        public void OpenUrl(string url)
+        {
+            // Only web addresses: this ends up in the shell, which would run anything else.
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri) || uri.Scheme != Uri.UriSchemeHttps)
+                return;
+
+            try
+            {
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch
+            {
+                // No browser: nothing useful to tell the user.
             }
         }
     }

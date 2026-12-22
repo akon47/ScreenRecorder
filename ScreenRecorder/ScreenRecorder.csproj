@@ -41,6 +41,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      The public keys the app verifies its own updates with (Services\Update\UpdateVerifier.cs),
+      created by Installers\new-update-key.ps1. Without any, the build offers no updates.
+      A test build can be given an extra key: -p:UpdateTestKey=<path to a .pub file>.
+    -->
+    <EmbeddedResource Include="..\Installers\update-keys\*.pub" LogicalName="UpdateKey.%(Filename)" Link="UpdateKeys\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(UpdateTestKey)" LogicalName="UpdateKey.Test" Link="UpdateKeys\test.pub" Condition="'$(UpdateTestKey)' != ''" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="icon.ico" />
     <None Include="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('LICENSE.txt')" />
   </ItemGroup>

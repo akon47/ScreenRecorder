@@ -10,6 +10,10 @@ on:
 permissions:
   contents: write   # GITHUB_TOKEN creates the Release
 
+# A release is what installed copies update themselves from, so it becomes visible only when
+# it is complete: created as a draft, published once every file is uploaded (the app looks at
+# the newest PUBLISHED release, and so does winget).
+
 jobs:
   build:
     runs-on: windows-latest
@@ -42,19 +46,60 @@ jobs:
         shell: cmd
         run: call Installers\build_setup.bat ${{ github.ref_name }}
 
-      - name: Create GitHub Release
+      # Signs the installer for the app's self-update: dist\update.json + dist\update.json.sig.
+      # The private key (secret UPDATE_SIGNING_KEY, created by Installers\new-update-key.ps1) is
+      # handed to this step only. The script checks its own signature against the public keys
+      # in the repository, so a secret that does not belong to them stops the release here.
+      # Without any public key in the repository the app offers no updates and nothing is signed.
+      - name: Sign update manifest
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-ChildItem Installers/update-keys -Filter *.pub -ErrorAction SilentlyContinue)) {
+            Write-Host '::warning::No update signing key in the repository (Installers/update-keys/*.pub): this release cannot be installed by the app''s self-update.'
+            exit 0
+          }
+          if (-not $env:UPDATE_SIGNING_KEY) { throw 'The UPDATE_SIGNING_KEY secret is missing. An unsigned release would leave installed copies unable to update.' }
+          ./Installers/sign-update.ps1 -Installer "dist/ScreenRecorder_Setup_v${{ github.ref_name }}.exe" -Version '${{ github.ref_name }}'
+
+      - name: Create draft release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
+          draft: true
           files: |
             dist/ScreenRecorder_Setup_v*.exe
             dist/ScreenRecorder_v*_Portable.zip
+            dist/update.json
+            dist/update.json.sig
           generate_release_notes: true
+
+      # Publishes once everything is there. If a file is missing the release stays a draft:
+      # nobody is offered half a release.
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # A draft cannot be looked up by its tag: find it in the list.
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=30" | ConvertFrom-Json | Where-Object tag_name -eq $env:REF_NAME | Select-Object -First 1
+          if (-not $release) { throw "Release not found: $env:REF_NAME" }
+          $names = @($release.assets | Where-Object state -eq 'uploaded' | ForEach-Object name)
+          $expected = @("ScreenRecorder_Setup_v$env:REF_NAME.exe", "ScreenRecorder_v${env:REF_NAME}_Portable.zip")
+          if (Test-Path dist/update.json) { $expected += 'update.json', 'update.json.sig' }
+          $missing = @($expected | Where-Object { $names -notcontains $_ })
+          if ($missing) { throw "The release is missing $($missing -join ', ') (uploaded: $($names -join ', ')). It stays a draft." }
+          if ($release.draft) { gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/releases/$($release.id)" -F draft=false --silent }
+          Write-Host "Published $env:REF_NAME ($($names -join ', '))"
 
   # Submit the updated manifest to microsoft/winget-pkgs for "kimhwan.ScreenRecorder".
   # Runs as a job here (not a separate release-triggered workflow) because a Release created
-  # with GITHUB_TOKEN does NOT fire the `release` event. `needs: build` so the asset exists;
+  # with GITHUB_TOKEN does NOT fire the `release` event. `needs: build` so the release is published;
   # `release-tag` since this is a tag-push (not release) trigger. Only the installer is matched.
   #
   # Requires repository secret WINGET_TOKEN: a CLASSIC PAT with ONLY `public_repo` scope, owned

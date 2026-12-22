@@ -230,6 +230,28 @@ namespace ScreenRecorder.Services
 
         #endregion
 
+        #region Updates
+
+        /// <summary>Look for a new version at start-up and every few hours while running.</summary>
+        [ObservableProperty]
+        private bool _checkForUpdates = true;
+
+        /// <summary>
+        /// The newest version the user has been told about ("3.3.0"; empty = none yet). A new
+        /// version is announced once; after that it only shows where one looks for it.
+        /// </summary>
+        [ObservableProperty]
+        private string _notifiedUpdateVersion = string.Empty;
+
+        /// <summary>
+        /// The version that ran last ("3.2.0"; empty on a first run). A newer one running now
+        /// means the app was updated in between — worth one line to the user.
+        /// </summary>
+        [ObservableProperty]
+        private string _lastRunVersion = string.Empty;
+
+        #endregion
+
         // A list control with no matching item writes null back through its binding: keep the
         // "follow the system default" value (empty) instead.
         partial void OnSystemAudioDeviceChanged(string value)
@@ -295,6 +317,12 @@ namespace ScreenRecorder.Services
                 CaptureTarget = CaptureTarget.PrimaryDisplay;
             }
 
+            if (!IsVersionOrEmpty(NotifiedUpdateVersion))
+                NotifiedUpdateVersion = string.Empty;
+
+            if (!IsVersionOrEmpty(LastRunVersion))
+                LastRunVersion = string.Empty;
+
             SystemAudioDevice ??= string.Empty;
             MicrophoneDevice ??= string.Empty;
             CaptureDisplayName ??= string.Empty;
@@ -302,6 +330,9 @@ namespace ScreenRecorder.Services
             Shortcuts ??= new Dictionary<string, ShortcutSetting>();
             Version = CurrentVersion;
         }
+
+        private static bool IsVersionOrEmpty(string value)
+            => value != null && (value.Length == 0 || (System.Version.TryParse(value, out Version v) && v.Build >= 0 && v.Revision < 0));
 
         private static bool Contains<T>(IReadOnlyList<T> list, T value)
         {

@@ -45,6 +45,9 @@ namespace ScreenRecorder
             try
             {
                 _services = ConfigureServices();
+                _services.GetRequiredService<FileLog>().Write(
+                    $"{AppConstants.AppDisplayName} {AppConstants.Version.ToString(3)} started on {Environment.OSVersion.VersionString}" +
+                    (AppConstants.IsPortable ? " (portable)" : string.Empty));
 
                 var window = _services.GetRequiredService<MainWindow>();
                 MainWindow = window;
@@ -55,9 +58,15 @@ namespace ScreenRecorder
                 tray.MenuRequested += (s, a) => window.ShowTrayMenu();
                 tray.Show();
                 ListenForShowRequests(window);
+                ListenForQuitRequests();
 
                 // Opening an encoder to see whether it works takes a moment: off the UI thread.
                 _ = _services.GetRequiredService<RecordingService>().DetectHardwareEncodersAsync();
+
+                // The installer of a new version is running and waits for this process to go.
+                var update = _services.GetRequiredService<UpdateCoordinator>();
+                update.InstallerStarted += (s, a) => Shutdown();
+                update.Start();
             }
             catch (Exception ex)
             {
@@ -98,6 +107,30 @@ namespace ScreenRecorder
 
         #endregion
 
+        #region Installer → quit
+
+        /// <summary>
+        /// The installer sets this event before it replaces the files (Installers\Setup.nsi
+        /// knows the name). Quitting on request — instead of being killed — lets a recording
+        /// that is running be finalized first; the installer waits for the single-instance
+        /// mutex to go and only kills what is still there after a while.
+        /// </summary>
+        internal const string QuitEventName = AppConstants.AppName + ".Quit";
+
+        private EventWaitHandle _quitEvent;
+        private RegisteredWaitHandle _quitWait;
+
+        private void ListenForQuitRequests()
+        {
+            _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
+            _quitWait = ThreadPool.RegisterWaitForSingleObject(
+                _quitEvent,
+                (state, timedOut) => Dispatcher.BeginInvoke(new Action(Shutdown)),
+                null, Timeout.Infinite, executeOnlyOnce: true);
+        }
+
+        #endregion
+
         /// <summary>
         /// <c>--lang &lt;culture&gt;</c> (e.g. <c>--lang ko-KR</c>, <c>--lang en</c>) shows the UI in
         /// that language instead of the Windows display language.
@@ -129,11 +162,14 @@ namespace ScreenRecorder
                 ThemeManager.Override = theme;
         }
 
-        private static ServiceProvider ConfigureServices()
+        /// <param name="dataFolder">Where settings and the log live; null = the app's own folder (tests use a scratch one).</param>
+        internal static ServiceProvider ConfigureServices(string dataFolder = null)
         {
+            dataFolder ??= AppConstants.AppDataFolderPath;
             var services = new ServiceCollection();
 
-            services.AddSingleton(_ => new SettingsStore(AppConstants.AppDataFolderPath));
+            services.AddSingleton(_ => new SettingsStore(dataFolder));
+            services.AddSingleton(_ => new FileLog(dataFolder));
             services.AddSingleton<IDialogService, DialogService>();
             services.AddSingleton<CaptureExclusionService>();
             services.AddSingleton<ClickHighlightService>();
@@ -142,7 +178,22 @@ namespace ScreenRecorder
                 sp.GetRequiredService<SettingsStore>().Settings,
                 sp.GetRequiredService<IDialogService>(),
                 sp.GetRequiredService<CaptureExclusionService>(),
-                sp.GetRequiredService<ClickHighlightService>()));
+                sp.GetRequiredService<ClickHighlightService>(),
+                sp.GetRequiredService<FileLog>()));
+
+            services.AddSingleton<IUpdateService>(_ => new UpdateService());
+            services.AddSingleton(sp =>
+            {
+                var recording = sp.GetRequiredService<RecordingService>();
+                return new UpdateCoordinator(
+                    sp.GetRequiredService<IUpdateService>(),
+                    sp.GetRequiredService<SettingsStore>().Settings,
+                    sp.GetRequiredService<IDialogService>(),
+                    () => recording.IsIdle,
+                    recording,
+                    sp.GetRequiredService<FileLog>(),
+                    AppConstants.IsPortable);
+            });
 
             services.AddSingleton<TrayIconService>();
             services.AddSingleton<SettingsViewModel>();
@@ -159,6 +210,8 @@ namespace ScreenRecorder
             // store (flushing pending changes).
             _showWait?.Unregister(null);
             _showEvent?.Dispose();
+            _quitWait?.Unregister(null);
+            _quitEvent?.Dispose();
             _services?.Dispose();
             _singleInstance?.Dispose();
 
