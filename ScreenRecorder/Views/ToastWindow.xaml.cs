@@ -16,6 +16,10 @@ namespace ScreenRecorder.Views
     public partial class ToastWindow : Window
     {
         private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(5);
+
+        /// <summary>A new version is announced once: leave it up long enough to be read.</summary>
+        private static readonly TimeSpan UpdateLifetime = TimeSpan.FromSeconds(12);
+
         private const double ScreenMargin = 16;
 
         private static ToastWindow _current;
@@ -24,16 +28,59 @@ namespace ScreenRecorder.Views
         private readonly DispatcherTimer _timer;
 
         private ToastWindow(string title, string detail, Action onClick)
+            : this(null, title, detail, onClick, Lifetime)
+        {
+        }
+
+        /// <param name="heading">The bold first line; null = "Recording saved".</param>
+        private ToastWindow(string heading, string line, string detail, Action onClick, TimeSpan lifetime)
         {
             InitializeComponent();
 
-            FileNameText.Text = title;
+            if (heading != null)
+                TitleText.Text = heading;
+
+            FileNameText.Text = line;
+            FileNameText.Visibility = string.IsNullOrEmpty(line) ? Visibility.Collapsed : Visibility.Visible;
             DetailText.Text = detail;
             DetailText.Visibility = string.IsNullOrEmpty(detail) ? Visibility.Collapsed : Visibility.Visible;
             _onClick = onClick;
+            if (onClick == null)
+                Cursor = Cursors.Arrow;
 
-            _timer = new DispatcherTimer { Interval = Lifetime };
+            _timer = new DispatcherTimer { Interval = lifetime };
             _timer.Tick += (s, e) => Close();
+        }
+
+        /// <summary>Announces a new version; clicking runs <paramref name="onClick"/> (the update window).</summary>
+        public static void ShowUpdateAvailable(string version, Action onClick)
+        {
+            var toast = new ToastWindow(
+                string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.UpdateAvailableFormat, version),
+                Properties.Resources.UpdateClickToUpdate, null, onClick, UpdateLifetime);
+            toast.UseUpdateIcon();
+            Replace(toast);
+        }
+
+        /// <summary>Tells that the app now runs <paramref name="version"/>.</summary>
+        public static void ShowUpdated(string version)
+        {
+            Replace(new ToastWindow(
+                string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.UpdatedToFormat, version),
+                null, null, null, Lifetime));
+        }
+
+        private void UseUpdateIcon()
+        {
+            IconText.Text = (string)FindResource("Glyph.Update");
+            IconText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+        }
+
+        private static void Replace(ToastWindow toast)
+        {
+            _current?.Close();
+            _current = toast;
+            _current.Show();
         }
 
         /// <summary>Announces that <paramref name="filePath"/> was saved; clicking runs <paramref name="onClick"/>.</summary>
@@ -48,9 +95,7 @@ namespace ScreenRecorder.Views
             {
             }
 
-            _current?.Close();
-            _current = new ToastWindow(Path.GetFileName(filePath), size, onClick);
-            _current.Show();
+            Replace(new ToastWindow(Path.GetFileName(filePath), size, onClick));
         }
 
         protected override void OnSourceInitialized(EventArgs e)

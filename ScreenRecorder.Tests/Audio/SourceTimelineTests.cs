@@ -463,5 +463,161 @@ namespace ScreenRecorder.Tests.Audio
         }
 
         #endregion
+
+        #region Cushion
+
+        private const int Block = 1024;
+        private const int Cushion = 960;
+
+        [TestMethod]
+        public void WithoutCushion_ReadingIsAlwaysFlowing()
+        {
+            var timeline = new SourceTimeline();
+
+            Assert.IsTrue(timeline.IsFlowing);
+            timeline.Clear();
+            Assert.IsTrue(timeline.IsFlowing);
+        }
+
+        [TestMethod]
+        public void Cushion_HoldsReadsBack_UntilABlockAndTheCushionAreBuffered()
+        {
+            var timeline = new SourceTimeline(cushionFrames: Cushion);
+            Assert.IsFalse(timeline.IsFlowing);
+
+            // Packets of 480 frames (10 ms): three are less than block + cushion (1984).
+            timeline.Write(Frames(0, 480), 480);
+            timeline.Write(Frames(480, 480), 480);
+            timeline.Write(Frames(960, 480), 480);
+
+            float[] dst = Dirty(Block);
+            Assert.AreEqual(0, timeline.Read(dst, Block));
+            AssertSilence(dst, 0, Block);
+            Assert.AreEqual(1440, timeline.AvailableFrames, "a held-back read takes nothing");
+            Assert.AreEqual(0, timeline.UnderrunFrames, "nothing is missing while the cushion builds up");
+            Assert.IsFalse(timeline.IsFlowing);
+
+            timeline.Write(Frames(1440, 480), 480);
+            timeline.Write(Frames(1920, 480), 480);
+
+            dst = Dirty(Block);
+            Assert.AreEqual(Block, timeline.Read(dst, Block));
+            AssertFrames(0, Block, dst);
+            Assert.IsTrue(timeline.IsFlowing);
+            Assert.AreEqual(2400 - Block, timeline.AvailableFrames);
+        }
+
+        [TestMethod]
+        public void Cushion_OnceFlowing_ReadsDoNotWaitAgain()
+        {
+            var timeline = new SourceTimeline(cushionFrames: Cushion);
+            timeline.Write(Frames(0, Block + Cushion), Block + Cushion);
+
+            float[] dst = Dirty(Block);
+            Assert.AreEqual(Block, timeline.Read(dst, Block));
+
+            // Only the cushion is left now — less than a block. One more block arrives and is
+            // read at once: the cushion is a start condition, not a level kept by holding back.
+            timeline.Write(Frames(Block + Cushion, 200), 200);
+            dst = Dirty(Block);
+            Assert.AreEqual(Block, timeline.Read(dst, Block));
+            AssertFrames(Block, Block, dst);
+            Assert.IsTrue(timeline.IsFlowing);
+            Assert.AreEqual(0, timeline.UnderrunFrames);
+        }
+
+        [TestMethod]
+        public void Cushion_AfterRunningDry_TheTailGoesOut_AndTheNextSoundWaitsAgain()
+        {
+            var timeline = new SourceTimeline(cushionFrames: Cushion);
+            timeline.Write(Frames(0, Block + Cushion), Block + Cushion);
+
+            float[] dst = Dirty(Block);
+            timeline.Read(dst, Block);
+
+            // The sound ends: its tail (the cushion) is delivered, padded with silence.
+            dst = Dirty(Block);
+            Assert.AreEqual(Cushion, timeline.Read(dst, Block));
+            AssertFrames(Block, Cushion, dst);
+            AssertSilence(dst, Cushion, Block - Cushion);
+            Assert.IsFalse(timeline.IsFlowing);
+
+            // The next sound: its first packet alone is not played in pieces.
+            timeline.Write(Frames(5000, 480), 480);
+            dst = Dirty(Block);
+            Assert.AreEqual(0, timeline.Read(dst, Block));
+            AssertSilence(dst, 0, Block);
+
+            timeline.Write(Frames(5480, Block + Cushion - 480), Block + Cushion - 480);
+            dst = Dirty(Block);
+            Assert.AreEqual(Block, timeline.Read(dst, Block));
+            AssertFrames(5000, Block, dst);
+        }
+
+        [TestMethod]
+        public void Cushion_ASoundShorterThanTheCushion_IsNotHeldBackForGood()
+        {
+            var timeline = new SourceTimeline(cushionFrames: Cushion);
+            timeline.Write(Frames(0, 300), 300);
+
+            // Block + cushion never arrives. After the time it should have taken twice over
+            // (2 × 1984 frames = 4 reads of 1024) the 300 frames go out.
+            float[] dst = Dirty(Block);
+            int reads = 0;
+            int real = 0;
+            while (real == 0 && reads < 20)
+            {
+                dst = Dirty(Block);
+                real = timeline.Read(dst, Block);
+                reads++;
+            }
+
+            Assert.AreEqual(300, real);
+            Assert.AreEqual(4, reads);
+            AssertFrames(0, 300, dst);
+            AssertSilence(dst, 300, Block - 300);
+        }
+
+        [TestMethod]
+        public void Cushion_AnEmptyBuffer_NeverStartsOnItsOwn()
+        {
+            var timeline = new SourceTimeline(cushionFrames: Cushion);
+
+            float[] dst = Dirty(Block);
+            for (int i = 0; i < 100; i++)
+                Assert.AreEqual(0, timeline.Read(dst, Block));
+
+            Assert.IsFalse(timeline.IsFlowing);
+            Assert.AreEqual(0, timeline.UnderrunFrames);
+
+            // ...and the waiting done while empty does not count towards the next sound.
+            timeline.Write(Frames(0, 300), 300);
+            Assert.AreEqual(0, timeline.Read(dst, Block));
+        }
+
+        [TestMethod]
+        public void Cushion_Clear_StartsOverWithTheCushion()
+        {
+            var timeline = new SourceTimeline(cushionFrames: Cushion);
+            timeline.Write(Frames(0, Block + Cushion), Block + Cushion);
+            float[] dst = Dirty(Block);
+            timeline.Read(dst, Block);
+            Assert.IsTrue(timeline.IsFlowing);
+
+            timeline.Clear();
+
+            Assert.IsFalse(timeline.IsFlowing);
+            timeline.Write(Frames(0, 480), 480);
+            Assert.AreEqual(0, timeline.Read(dst, Block));
+        }
+
+        [TestMethod]
+        public void Cushion_LargerThanTheRingAllows_IsRejected()
+        {
+            Assert.ThrowsException<ArgumentOutOfRangeException>(() => new SourceTimeline(1024, 1024));
+            Assert.ThrowsException<ArgumentOutOfRangeException>(() => new SourceTimeline(1024, -1));
+        }
+
+        #endregion
     }
 }

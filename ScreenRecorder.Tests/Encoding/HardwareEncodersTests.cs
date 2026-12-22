@@ -193,6 +193,68 @@ namespace ScreenRecorder.Tests.Encoding
             Assert.AreEqual(bitrate / 1e6, megabitsPerSecond, bitrate / 1e6 * 0.4, $"{codec} on {backend}: constant bitrate");
         }
 
+        /// <summary>H.264 on NVENC is High profile (the encoder's own default is Main).</summary>
+        [TestMethod, Timeout(120_000)]
+        public void Recorder_NvencH264_IsHighProfile()
+        {
+            const int width = 1280, height = 720, fps = 30;
+            if (!HardwareEncoders.IsAvailable(VideoCodec.H264, HwAccel.Nvenc))
+                Assert.Inconclusive("No NVENC H.264 encoder on this machine.");
+
+            string path = PathFor("profile.mp4");
+            var video = SoftwareVideo(fps, width: width, height: height, bitrate: 4_000_000);
+            video.Hw = HwAccel.Nvenc;
+            using (var recorder = new Recorder(path, "mp4", video, null))
+            {
+                recorder.Start();
+                Assert.AreEqual(HwAccel.Nvenc, recorder.ActualHwAccel);
+                for (int i = 0; i < 10; i++)
+                    RecorderFeed.SubmitPattern(recorder, width, height, i, i);
+                recorder.Stop();
+            }
+
+            Assert.AreEqual(100, ProbeFile(path).VideoProfile, "H.264 profile (100 = High)");
+        }
+
+        /// <summary>
+        /// The bitrate is a ceiling for content that needs it, not an amount to fill: a picture
+        /// that does not change costs next to nothing. (A hardware encoder in constant-bitrate
+        /// mode pads every frame up to the rate with filler data unless told not to — a screen
+        /// recording, which is still or simple most of the time, would then be several times
+        /// larger than its content.)
+        /// </summary>
+        [TestMethod, Timeout(120_000)]
+        [DataRow(VideoCodec.H264)]
+        [DataRow(VideoCodec.Hevc)]
+        [DataRow(VideoCodec.Av1)]
+        public void Recorder_HardwareConstantBitrate_DoesNotPadSimpleContent(VideoCodec codec)
+        {
+            const int width = 1280, height = 720, fps = 30, frames = 90, bitrate = 4_000_000;
+            HwAccel backend = HardwareEncoders.GetBest(codec);
+            if (backend == HwAccel.Software)
+                Assert.Inconclusive($"No hardware {codec} encoder works on this machine.");
+
+            string path = PathFor($"cbr-still-{codec}.mp4");
+            var video = SoftwareVideo(fps, codec: codec, width: width, height: height, bitrate: bitrate);
+            video.Hw = backend;
+            video.RateControl = RateControl.Cbr;
+            using (var recorder = new Recorder(path, "mp4", video, null))
+            {
+                recorder.Start();
+                Assert.AreEqual(backend, recorder.ActualHwAccel);
+                for (int i = 0; i < frames; i++)
+                    RecorderFeed.SubmitPattern(recorder, width, height, i, patternIndex: 0); // the same picture every time
+                recorder.Stop();
+                Assert.IsTrue(recorder.CompletedSuccessfully);
+            }
+
+            Assert.AreEqual(frames, ProbeFile(path).VideoPacketCount);
+            double megabitsPerSecond = new System.IO.FileInfo(path).Length * 8 / (frames / (double)fps) / 1e6;
+            TestContext.WriteLine($"{codec} on {backend}: {megabitsPerSecond:0.00} Mbps for a still picture at a 4.00 Mbps constant-bitrate target");
+            Assert.IsTrue(megabitsPerSecond < bitrate / 1e6 * 0.5,
+                $"{codec} on {backend}: a still picture took {megabitsPerSecond:0.00} Mbps of a {bitrate / 1e6:0.00} Mbps target — padded");
+        }
+
         [TestMethod, Timeout(120_000)]
         [DataRow(VideoCodec.H264)]
         [DataRow(VideoCodec.Hevc)]

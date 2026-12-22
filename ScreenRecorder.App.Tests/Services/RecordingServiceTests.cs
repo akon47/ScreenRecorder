@@ -45,6 +45,10 @@ namespace ScreenRecorder.AppTests.Services
             public void ShowShortcutEditor(IReadOnlyList<ShortcutBinding> shortcuts) { }
             public void OpenFolder(string folder, string selectFile = null) { }
             public void ShowSavedNotification(string filePath) { }
+            public void ShowUpdateNotification(string version, Action onClick) { }
+            public void ShowUpdatedNotification(string version) { }
+            public void ShowUpdateWindow(ScreenRecorder.ViewModels.UpdateViewModel viewModel) { }
+            public void OpenUrl(string url) { }
         }
 
         private static void WithService(Action<AppSettings, FakeDialogs, RecordingService, TempDirectory> test)

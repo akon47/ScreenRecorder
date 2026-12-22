@@ -90,6 +90,7 @@ namespace ScreenRecorder.Encoder
             }
         }
 
+        /// <summary>PCM to encode — or, with no data, that many samples of silence.</summary>
         private readonly struct AudioWork
         {
             public readonly nint Data;
@@ -130,8 +131,11 @@ namespace ScreenRecorder.Encoder
         private readonly VideoParams _videoParams;
         private readonly AudioParams _audioParams;
 
+        /// <summary>Samples per piece when silence is encoded in place of dropped audio.</summary>
+        private const int SilenceChunkSamples = 1024;
+
         private readonly WorkQueue<VideoWork> _videoIn = new WorkQueue<VideoWork>(64);
-        private readonly WorkQueue<AudioWork> _audioIn = new WorkQueue<AudioWork>(256);
+        private readonly WorkQueue<AudioWork> _audioIn;
         private readonly WorkQueue<QueuedPacket> _encodedOut = new WorkQueue<QueuedPacket>(1024);
 
         private readonly UnmanagedBufferPool _videoFramePool = new UnmanagedBufferPool();
@@ -153,6 +157,8 @@ namespace ScreenRecorder.Encoder
         private long _encodedVideoFrames;
         private long _bytesWritten;
         private long _pendingVideoBytes;
+        private long _droppedAudioSamples;
+        private long _owedSilenceSamples;   // audio producer thread only
         private int _maxPendingCpuFrames = 2;
         private long _lastSubmittedPts = -1;
         private long _legacyT0 = long.MinValue;
@@ -161,6 +167,12 @@ namespace ScreenRecorder.Encoder
         private bool _disposed;
 
         public Recorder(string url, string formatShortName, VideoParams video, AudioParams audio)
+            : this(url, formatShortName, video, audio, audioQueueCapacity: 256)
+        {
+        }
+
+        /// <param name="audioQueueCapacity">Audio blocks that may wait for the encoder (tests shrink it).</param>
+        internal Recorder(string url, string formatShortName, VideoParams video, AudioParams audio, int audioQueueCapacity)
         {
             _url = url ?? throw new ArgumentNullException(nameof(url));
             _format = formatShortName ?? throw new ArgumentNullException(nameof(formatShortName));
@@ -169,16 +181,26 @@ namespace ScreenRecorder.Encoder
 
             _videoParams = video;
             _audioParams = audio;
+            _audioIn = new WorkQueue<AudioWork>(audioQueueCapacity);
         }
 
         /// <summary>Raised once, on a thread-pool thread, when a pipeline thread fails.</summary>
         public event Action<Exception> Faulted;
+
+        /// <summary>Where encoder fall-backs are noted (set before <see cref="Start"/>), or null.</summary>
+        public IEngineLog Log { get; set; }
 
         /// <summary>The first pipeline failure, or null.</summary>
         public Exception Fault => Volatile.Read(ref _fault);
 
         /// <summary>Frames the capture side offered that were discarded because the encoder was behind.</summary>
         public long DroppedFrames => Interlocked.Read(ref _droppedFrames);
+
+        /// <summary>
+        /// Audio samples (per channel) that could not be queued because the pipeline was
+        /// stalled. Each is replaced by silence, so the sound stays in step with the picture.
+        /// </summary>
+        public long DroppedAudioSamples => Interlocked.Read(ref _droppedAudioSamples);
 
         /// <summary>Video frames accepted for encoding so far (new pictures + repeats).</summary>
         public long RecordedVideoFrames => Interlocked.Read(ref _recordedVideoFrames);
@@ -293,8 +315,9 @@ namespace ScreenRecorder.Encoder
                     ActualHwAccel = settings.Hw;
                     return gpu;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Log.Note($"{settings.Codec} on {settings.Hw}: GPU-texture input is not available, using CPU frames", ex);
                     settings.SharedRing = null; // CPU input, same encoder
                 }
             }
@@ -307,8 +330,9 @@ namespace ScreenRecorder.Encoder
                     ActualHwAccel = settings.Hw;
                     return hw;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Log.Note($"{settings.Codec} on {settings.Hw} could not be opened, using the software encoder", ex);
                     settings.Hw = HwAccel.Software;
                 }
             }
@@ -444,19 +468,50 @@ namespace ScreenRecorder.Encoder
 
         #endregion
 
+        /// <summary>
+        /// Queues one block of interleaved PCM (copied). Never blocks: when the pipeline is
+        /// stalled the block is dropped — and owed to the stream as silence. Audio timestamps
+        /// are the running sample count, so samples that simply went missing would pull all
+        /// later sound ahead of the picture, for the rest of the recording. Call from one
+        /// thread.
+        /// </summary>
         public void PushAudioFrame(in RawAudioFrame frame)
         {
             if (!_started || _stopped || _audioEncoder == null || Volatile.Read(ref _fault) != null)
                 return;
 
-            int bytesPerSample = frame.Format == SampleFormat.S16 ? 2 : frame.Format == SampleFormat.S32 || frame.Format == SampleFormat.FLT ? 4 : 1;
-            int frameBytes = frame.Samples * frame.Channels * bytesPerSample;
+            // First what is owed: it belongs before this block.
+            if (_owedSilenceSamples > 0)
+            {
+                int owed = (int)Math.Min(_owedSilenceSamples, int.MaxValue);
+                if (!_audioIn.TryEnqueue(new AudioWork(0, owed)))
+                {
+                    DropAudio(frame.Samples);
+                    return;
+                }
+
+                _owedSilenceSamples -= owed;
+            }
+
+            int frameBytes = frame.Samples * frame.Channels * BytesPerSample(frame.Format);
             nint buffer = _audioFramePool.Rent(frameBytes);
             Unsafe.CopyBlockUnaligned((void*)buffer, (void*)frame.Data, (uint)frameBytes);
 
             if (!_audioIn.TryEnqueue(new AudioWork(buffer, frame.Samples)))
+            {
                 _audioFramePool.Return(buffer);
+                DropAudio(frame.Samples);
+            }
         }
+
+        private void DropAudio(int samples)
+        {
+            _owedSilenceSamples += samples;
+            Interlocked.Add(ref _droppedAudioSamples, samples);
+        }
+
+        private static int BytesPerSample(SampleFormat format)
+            => format == SampleFormat.S16 ? 2 : format == SampleFormat.S32 || format == SampleFormat.FLT ? 4 : 1;
 
         private void VideoLoop()
         {
@@ -564,6 +619,12 @@ namespace ScreenRecorder.Encoder
                     if (Volatile.Read(ref _fault) != null)
                         continue;
 
+                    if (work.Data == 0)
+                    {
+                        EncodeSilence(work.Samples, planes);
+                        continue;
+                    }
+
                     planes[0] = (byte*)work.Data;
                     _audioEncoder.Accept(planes, 1, work.Samples);
 
@@ -576,7 +637,8 @@ namespace ScreenRecorder.Encoder
                 }
                 finally
                 {
-                    _audioFramePool.Return(work.Data);
+                    if (work.Data != 0)
+                        _audioFramePool.Return(work.Data);
                 }
             }
 
@@ -591,6 +653,35 @@ namespace ScreenRecorder.Encoder
             catch (Exception ex)
             {
                 SetFault(ex);
+            }
+        }
+
+        /// <summary>Encodes <paramref name="samples"/> samples of silence (in place of dropped audio).</summary>
+        private void EncodeSilence(int samples, byte** planes)
+        {
+            int bytesPerSample = BytesPerSample(_audioParams.Format);
+            int chunkBytes = SilenceChunkSamples * _audioParams.Channels * bytesPerSample;
+            nint buffer = _audioFramePool.Rent(chunkBytes);
+            try
+            {
+                // Silence is zero in every format but unsigned 8-bit, whose middle is 128.
+                Unsafe.InitBlockUnaligned((void*)buffer, bytesPerSample == 1 ? (byte)0x80 : (byte)0, (uint)chunkBytes);
+
+                while (samples > 0 && Volatile.Read(ref _fault) == null)
+                {
+                    int count = Math.Min(samples, SilenceChunkSamples);
+                    planes[0] = (byte*)buffer;
+                    _audioEncoder.Accept(planes, 1, count);
+
+                    while (_audioEncoder.TrySendNextFrame())
+                        DrainAudio();
+
+                    samples -= count;
+                }
+            }
+            finally
+            {
+                _audioFramePool.Return(buffer);
             }
         }
 

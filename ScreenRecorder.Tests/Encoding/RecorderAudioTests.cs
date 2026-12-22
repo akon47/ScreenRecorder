@@ -267,6 +267,64 @@ namespace ScreenRecorder.Tests.Encoding
             Assert.AreEqual(videoEvent, audioEvent, audioCodec == AudioCodec.Mp3 ? 2.0 / fps : 1.0 / fps, "audio/video offset");
         }
 
+        #region Stalled pipeline
+
+        /// <summary>
+        /// Blocks offered while the pipeline cannot take them are dropped — but their time is
+        /// not: silence stands in for them. The sound track stays as long as what was offered,
+        /// so nothing after the stall moves ahead of the picture.
+        /// </summary>
+        [TestMethod, Timeout(120_000)]
+        public void DroppedAudio_IsReplacedBySilence_SoTheTrackKeepsItsLength()
+        {
+            const int blocks = 2000; // 42.7 s, offered far faster than they can be encoded
+            string path = PathFor("stalled.m4a");
+            using var recorder = new Recorder(path, "ipod", null, StereoAudio(AudioCodec.Aac), audioQueueCapacity: 2);
+            recorder.Start();
+
+            RecorderFeed.PushSineS16(recorder, new SinePcm(SampleRate, 2), blocks - 1);
+
+            // Let the queue drain, then one more block: what is still owed goes in ahead of it.
+            System.Threading.Thread.Sleep(300);
+            RecorderFeed.PushSineS16(recorder, new SinePcm(SampleRate, 2), 1);
+            recorder.Stop();
+
+            Assert.IsTrue(recorder.CompletedSuccessfully);
+            Assert.IsNull(recorder.Fault, recorder.Fault?.ToString());
+            long dropped = recorder.DroppedAudioSamples;
+            TestContext.WriteLine($"{dropped / Block} of {blocks} blocks were dropped");
+            if (dropped == 0)
+                Assert.Inconclusive("The encoder kept up with a two-block queue: nothing was dropped.");
+            Assert.AreEqual(0, dropped % Block, "whole blocks are dropped");
+
+            MediaProbe probe = ProbeFile(path);
+            Assert.IsTrue(probe.AudioPacketCount >= blocks && probe.AudioPacketCount <= blocks + 2,
+                $"{probe.AudioPacketCount} packets for {blocks} blocks offered ({dropped / Block} dropped)");
+            Assert.AreEqual(Seconds(blocks), probe.DurationSeconds, 0.06, "duration");
+
+            // The stand-in is silence, not a repeat of the tone: the level is lower by the
+            // share that was dropped (RMS scales with the square root of the sounding part).
+            double sounding = 1.0 - dropped / (double)((long)blocks * Block);
+            Assert.AreEqual(ToneRms * Math.Sqrt(sounding), MediaProbe.MeasureAudioLevel(path).Rms, 0.03, "decoded RMS");
+        }
+
+        [TestMethod, Timeout(120_000)]
+        public void NothingDropped_NoSilenceIsAdded()
+        {
+            const int blocks = 141;
+            string path = PathFor("not-stalled.m4a");
+            using var recorder = new Recorder(path, "ipod", null, StereoAudio(AudioCodec.Aac));
+            recorder.Start();
+
+            RecorderFeed.PushSineS16(recorder, new SinePcm(SampleRate, 2), blocks);
+            recorder.Stop();
+
+            Assert.AreEqual(0, recorder.DroppedAudioSamples);
+            Assert.AreEqual(Seconds(blocks), ProbeFile(path).DurationSeconds, 0.06, "duration");
+        }
+
+        #endregion
+
         #region Audio only
 
         [TestMethod, Timeout(120_000)]

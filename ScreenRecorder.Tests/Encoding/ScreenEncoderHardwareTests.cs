@@ -91,7 +91,8 @@ namespace ScreenRecorder.Tests.Encoding
             options.RecordMicrophone = false;
 
             var result = new Result { Path = path, Monitor = primary };
-            using var encoder = new ScreenEncoder();
+            var log = new ListLog();
+            using var encoder = new ScreenEncoder(log);
             int captureStarting = 0;
             EncoderStatus statusAtCaptureStarting = EncoderStatus.Stop;
             var stopped = new List<RecordingStoppedEventArgs>();
@@ -152,6 +153,16 @@ namespace ScreenRecorder.Tests.Encoding
             Assert.AreEqual(1, stopped.Count, "Stopped must be raised exactly once");
             Assert.AreEqual(path, stopped[0].Url);
             Assert.IsTrue(stopped[0].Completed);
+
+            // What the recording was made with and how it ended is on record: two notes, the
+            // file by name only (logs get passed around; folders tell who the user is).
+            var notes = log.Notes;
+            foreach (var note in notes)
+                TestContext.WriteLine("log: " + note.Message);
+            Assert.AreEqual(1, notes.Count(n => n.Message.StartsWith("Recording started: " + fileName)), "start note");
+            Assert.AreEqual(1, notes.Count(n => n.Message.Contains("ecording stopped after") && n.Message.Contains("completed")), "stop note");
+            Assert.IsFalse(notes.Any(n => n.Message.Contains(_tempDir)), "the log must not carry the user's folders");
+            Assert.IsTrue(notes.All(n => n.Error == null), "nothing went wrong, so no note carries an error");
 
             Assert.AreEqual(result.ElapsedSeconds, result.Statistics.Elapsed.TotalSeconds, 0.1, "statistics elapsed");
             Assert.IsTrue(result.ElapsedSeconds >= RecordSeconds - 0.05 && result.ElapsedSeconds < RecordSeconds + 1.0, $"elapsed {result.ElapsedSeconds:0.000} s");

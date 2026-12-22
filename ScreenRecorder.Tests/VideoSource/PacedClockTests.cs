@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using ScreenRecorder.Encoder;
 using ScreenRecorder.VideoSource;
 
 namespace ScreenRecorder.Tests.VideoSource
@@ -41,7 +42,7 @@ namespace ScreenRecorder.Tests.VideoSource
             public int StopAfter = int.MaxValue;
         }
 
-        private static PacedClockHandle Create(int fps, int fpsDenominator, long t0)
+        private static PacedClockHandle Create(int fps, int fpsDenominator, long t0, RecordingClock pauseClock = null)
         {
             var handle = new PacedClockHandle();
             handle.Clock = new PacedClock(fps, fpsDenominator, t0, (k, missed) =>
@@ -54,7 +55,7 @@ namespace ScreenRecorder.Tests.VideoSource
                     if (handle.Recording.Indices.Count >= handle.StopAfter)
                         handle.Cancellation.Cancel();
                 }
-            });
+            }, pauseClock);
             handle.Thread = new Thread(() => handle.Clock.Run(handle.Cancellation.Token)) { IsBackground = true, Name = "PacedClockTest" };
             return handle;
         }
@@ -183,6 +184,82 @@ namespace ScreenRecorder.Tests.VideoSource
                 Assert.IsTrue(firstAfterResume > indexAtPause);
                 Assert.IsTrue(firstAfterResume - indexAtPause < 30,
                     $"index jumped from {indexAtPause} to {firstAfterResume} across a pause: paused time was not excluded");
+            }
+            finally
+            {
+                handle.Cancellation.Cancel();
+                Assert.IsTrue(handle.Thread.Join(30_000));
+            }
+        }
+
+        /// <summary>
+        /// With the recording's clock, the grid moves by exactly the time THAT clock says the
+        /// pause took — not by however long this thread happened to see it. The pause is
+        /// declared 200 ms shorter than it really was: the ticks after it must then sit on the
+        /// grid shifted by the declared time, to the tick.
+        /// </summary>
+        [TestMethod, Timeout(60_000)]
+        public void SharedRecordingClock_ShiftsTheGridByExactlyItsPausedTime()
+        {
+            const int fps = 100;
+            long t0 = Stopwatch.GetTimestamp();
+            var recordingClock = new RecordingClock();
+            recordingClock.Start(t0);
+
+            var handle = Create(fps, 1, t0, recordingClock);
+            handle.Thread.Start();
+
+            int Count()
+            {
+                lock (handle.Recording)
+                    return handle.Recording.Indices.Count;
+            }
+
+            try
+            {
+                Assert.IsTrue(SpinWait.SpinUntil(() => Count() >= 10, 20_000), "the clock never ticked");
+
+                long pausedAt = Stopwatch.GetTimestamp();
+                recordingClock.Pause(pausedAt);
+                Thread.Sleep(150); // let a tick that was already in flight land
+                int countWhilePaused = Count();
+                Thread.Sleep(450);
+                Assert.AreEqual(countWhilePaused, Count(), "ticks were delivered while paused");
+
+                // The clock's own Pause / Resume do nothing when it follows a recording clock.
+                handle.Clock.Resume();
+                Thread.Sleep(100);
+                Assert.AreEqual(countWhilePaused, Count(), "the clock resumed on its own");
+
+                long declaredPause = Stopwatch.GetTimestamp() - pausedAt - Stopwatch.Frequency / 5;
+                recordingClock.Resume(pausedAt + declaredPause);
+                Assert.IsTrue(SpinWait.SpinUntil(() => Count() >= countWhilePaused + 20, 20_000), "the clock did not resume");
+
+                Assert.IsFalse(recordingClock.GetPauseState(out long pausedTotal));
+                Assert.AreEqual(declaredPause, pausedTotal);
+
+                var shifted = new FrameGrid(t0 + pausedTotal, fps, 1, Stopwatch.Frequency);
+                lock (handle.Recording)
+                {
+                    for (int i = countWhilePaused; i < handle.Recording.Indices.Count; i++)
+                    {
+                        long k = handle.Recording.Indices[i];
+                        long at = handle.Recording.Timestamps[i];
+
+                        // Never before its grid time, and the grid time is the shifted one: an
+                        // index one further on would still lie in the future. (The first tick
+                        // after the resume catches up the 200 ms the pause was under-declared
+                        // by; from then on every tick is on time.)
+                        Assert.IsTrue(at >= shifted.TicksAt(k), $"tick {k} was delivered before its grid time");
+                        if (i > countWhilePaused)
+                            Assert.IsTrue(shifted.IndexAt(at) - k <= 5, $"tick {k} was delivered {shifted.IndexAt(at) - k} periods late: the grid is not the shifted one");
+                    }
+
+                    // The 200 ms that were not declared as paused are recorded time: about 20
+                    // periods were skipped across the pause, not 0 (own timing) and not 60+.
+                    long jump = handle.Recording.Indices[countWhilePaused] - handle.Recording.Indices[countWhilePaused - 1];
+                    Assert.IsTrue(jump >= 15 && jump <= 45, $"the index moved by {jump} across the pause, expected about 20");
+                }
             }
             finally
             {

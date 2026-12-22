@@ -367,5 +367,48 @@ namespace ScreenRecorder.Tests.Timing
             Assert.AreEqual(final, clock.Elapsed, "Elapsed advanced after Stop.");
             Assert.IsTrue(final >= paused);
         }
+
+        /// <summary>
+        /// What the pacing threads read: paused or not, and the time the pauses that already
+        /// ended took — the amount both streams shift their reference by.
+        /// </summary>
+        [TestMethod]
+        public void PauseState_ReportsTheFinishedPauses_ToTheTick()
+        {
+            var clock = new RecordingClock(1000);
+            clock.Start(100);
+
+            Assert.IsFalse(clock.GetPauseState(out long paused));
+            Assert.AreEqual(0, paused);
+
+            clock.Pause(400);
+            Assert.IsTrue(clock.GetPauseState(out paused));
+            Assert.AreEqual(0, paused, "a pause counts once it has ended");
+
+            clock.Resume(1150);
+            Assert.IsFalse(clock.GetPauseState(out paused));
+            Assert.AreEqual(750, paused);
+
+            clock.Pause(2000);
+            clock.Resume(2001);
+            Assert.IsFalse(clock.GetPauseState(out paused));
+            Assert.AreEqual(751, paused);
+
+            clock.Stop(3000);
+            Assert.IsFalse(clock.GetPauseState(out paused));
+            Assert.AreEqual(751, paused);
+        }
+
+        [TestMethod]
+        public void PauseState_StoppedWhilePaused_CountsThatPause()
+        {
+            var clock = new RecordingClock(1000);
+            clock.Start(0);
+            clock.Pause(500);
+            clock.Stop(800);
+
+            Assert.IsFalse(clock.GetPauseState(out long paused));
+            Assert.AreEqual(300, paused);
+        }
     }
 }

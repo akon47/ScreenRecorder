@@ -52,7 +52,7 @@ namespace ScreenRecorder.Services
         private readonly IDialogService _dialogs;
         private readonly CaptureExclusionService _exclusion;
         private readonly ClickHighlightService _clickHighlight;
-        private readonly ScreenEncoder _encoder = new ScreenEncoder();
+        private readonly ScreenEncoder _encoder;
         private readonly Dispatcher _dispatcher;
         private readonly DispatcherTimer _timer;
 
@@ -130,14 +130,16 @@ namespace ScreenRecorder.Services
         /// <summary>Raised after a recording ended and its file was closed (argument: the file path).</summary>
         public event EventHandler<string> RecordingSaved;
 
+        /// <param name="log">Where the engine notes what a recording ran into, or null.</param>
         public RecordingService(AppSettings settings, IDialogService dialogs, CaptureExclusionService exclusion,
-            ClickHighlightService clickHighlight = null)
+            ClickHighlightService clickHighlight = null, IEngineLog log = null)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
             _exclusion = exclusion ?? throw new ArgumentNullException(nameof(exclusion));
             _clickHighlight = clickHighlight;
             _dispatcher = Dispatcher.CurrentDispatcher;
+            _encoder = new ScreenEncoder(log);
 
             _encoder.CaptureStarting += OnCaptureStarting;
             _encoder.Stopped += OnEncoderStopped;

@@ -16,12 +16,25 @@ internal static class AppConstants
     /// </summary>
     public static readonly string AppDataFolderPath = ResolveAppDataFolderPath();
 
+    /// <summary>True for the portable copy (the "portable" marker sits next to the exe).</summary>
+    public static bool IsPortable { get; private set; }
+
+    /// <summary>This build's version (major.minor.patch; stamped at release).</summary>
+    public static Version Version { get; } = ReadVersion();
+
+    private static Version ReadVersion()
+    {
+        Version v = typeof(AppConstants).Assembly.GetName().Version ?? new Version(0, 0, 0);
+        return new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+    }
+
     private static string ResolveAppDataFolderPath()
     {
         try
         {
             if (File.Exists(Path.Combine(AppContext.BaseDirectory, "portable")))
             {
+
                 string portableFolder = Path.Combine(AppContext.BaseDirectory, "UserData");
                 Directory.CreateDirectory(portableFolder);
 
@@ -29,6 +42,7 @@ internal static class AppConstants
                 File.WriteAllText(writeProbe, string.Empty);
                 File.Delete(writeProbe);
 
+                IsPortable = true;
                 return portableFolder;
             }
         }
