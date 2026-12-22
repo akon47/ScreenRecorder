@@ -62,6 +62,11 @@ namespace ScreenRecorder.VideoSource
     /// late. What happens to the skipped indices (repeat for CFR, skip for VFR) is the
     /// source's policy, not the clock's. Pausing holds the grid index and shifts the pacing
     /// origin, so paused time is excluded from the recording.
+    ///
+    /// When and for how long the recording is paused is read from a <see cref="RecordingClock"/>
+    /// — the recording's own, shared with the audio source, so both streams lose exactly the
+    /// same time. (Each stream timing the pause by when its own thread noticed it would shift
+    /// them against each other by a few milliseconds per pause, adding up.)
     /// </summary>
     internal sealed class PacedClock
     {
@@ -69,16 +74,26 @@ namespace ScreenRecorder.VideoSource
         private readonly int _fpsDenominator;
         private readonly long _t0;
         private readonly Action<long, int> _onTick;
+        private readonly RecordingClock _pauseClock;
+        private readonly bool _ownsPauseClock;
         private long _lateTicks;
         private long _currentIndex = -1;
-        private volatile bool _paused;
 
-        public PacedClock(int fpsNumerator, int fpsDenominator, long t0, Action<long, int> onTick)
+        /// <param name="pauseClock">
+        /// The recording's clock (already started at <paramref name="t0"/>), or null for a clock
+        /// that is paused through <see cref="Pause"/> / <see cref="Resume"/> on its own.
+        /// </param>
+        public PacedClock(int fpsNumerator, int fpsDenominator, long t0, Action<long, int> onTick, RecordingClock pauseClock = null)
         {
             _fpsNumerator = fpsNumerator;
             _fpsDenominator = fpsDenominator;
             _t0 = t0;
             _onTick = onTick;
+
+            _ownsPauseClock = pauseClock == null;
+            _pauseClock = pauseClock ?? new RecordingClock();
+            if (_ownsPauseClock)
+                _pauseClock.Start(t0);
         }
 
         /// <summary>Grid indices skipped by late wake-ups (CFR fills them with repeats).</summary>
@@ -87,33 +102,33 @@ namespace ScreenRecorder.VideoSource
         /// <summary>The most recent grid index handed to onTick (-1 before the first tick).</summary>
         public long CurrentIndex => Interlocked.Read(ref _currentIndex);
 
-        public void Pause() => _paused = true;
+        /// <summary>Pauses a clock that has no recording clock to follow (otherwise: pause that one).</summary>
+        public void Pause()
+        {
+            if (_ownsPauseClock)
+                _pauseClock.Pause();
+        }
 
-        public void Resume() => _paused = false;
+        public void Resume()
+        {
+            if (_ownsPauseClock)
+                _pauseClock.Resume();
+        }
 
         public void Run(CancellationToken ct)
         {
             using var waiter = new PrecisionWaiter();
 
-            long pausedTotal = 0;   // QPC ticks spent paused, excluded from the grid
-            long pauseStart = 0;
             long k = 0;
             long previous = -1;
 
             while (!ct.IsCancellationRequested)
             {
-                if (_paused)
+                // pausedTotal: QPC ticks spent paused, excluded from the grid.
+                if (_pauseClock.GetPauseState(out long pausedTotal))
                 {
-                    if (pauseStart == 0)
-                        pauseStart = Stopwatch.GetTimestamp();
                     Thread.Sleep(10);
                     continue;
-                }
-
-                if (pauseStart != 0)
-                {
-                    pausedTotal += Stopwatch.GetTimestamp() - pauseStart;
-                    pauseStart = 0;
                 }
 
                 var grid = new FrameGrid(_t0 + pausedTotal, _fpsNumerator, _fpsDenominator, Stopwatch.Frequency);
@@ -122,6 +137,14 @@ namespace ScreenRecorder.VideoSource
                 long actual = grid.IndexAt(Stopwatch.GetTimestamp());
                 if (actual > k)
                     k = actual;
+
+                // Wait for the tick's grid time. A pause that began while waiting — or that
+                // came and went meanwhile — moved the grid: look again instead of ticking.
+                waiter.WaitUntil(grid.TicksAt(k), ct);
+                if (ct.IsCancellationRequested)
+                    break;
+                if (_pauseClock.GetPauseState(out long pausedNow) || pausedNow != pausedTotal)
+                    continue;
 
                 int missed = previous < 0 ? 0 : (int)Math.Min(int.MaxValue, k - previous - 1);
                 if (missed > 0)
@@ -132,7 +155,6 @@ namespace ScreenRecorder.VideoSource
 
                 previous = k;
                 k++;
-                waiter.WaitUntil(grid.TicksAt(k), ct);
             }
         }
     }

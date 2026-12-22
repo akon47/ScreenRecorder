@@ -22,6 +22,9 @@ namespace ScreenRecorder.AudioSource
         /// <summary>Capture endpoint id; null/empty = the default recording device.</summary>
         public string MicrophoneDeviceId;
 
+        /// <summary>Where device trouble is noted, or null.</summary>
+        public IEngineLog Log;
+
         public bool HasAnySource => CaptureSystemAudio || CaptureMicrophone;
     }
 
@@ -51,7 +54,7 @@ namespace ScreenRecorder.AudioSource
         private sealed class Channel : IDisposable
         {
             public readonly WasapiCaptureBase Capture;
-            public readonly SourceTimeline Timeline = new SourceTimeline();
+            public readonly SourceTimeline Timeline = new SourceTimeline(cushionFrames: TargetFillFrames);
             public readonly AudioRateServo Servo = new AudioRateServo(OutRate, TargetFillFrames);
             private AudioResampler _resampler;
             private float[] _out = Array.Empty<float>();
@@ -111,8 +114,9 @@ namespace ScreenRecorder.AudioSource
                     _idleTicks++;
 
                 // Loopback delivers nothing while nothing plays: an empty buffer then is not a
-                // clock error, so do not let the servo wind up against it.
-                if (_idleTicks >= IdleTicks)
+                // clock error, so do not let the servo wind up against it. The same goes for a
+                // buffer that is only filling up to its cushion.
+                if (_idleTicks >= IdleTicks || !Timeline.IsFlowing)
                     Servo.Reset();
                 else
                     Servo.Update(Timeline.AvailableFrames, Block);
@@ -128,6 +132,7 @@ namespace ScreenRecorder.AudioSource
         }
 
         private long _t0;
+        private readonly IEngineLog _log;
         private readonly Recorder _recorder;
         private readonly Channel _loopback;
         private readonly Channel _mic;
@@ -135,7 +140,8 @@ namespace ScreenRecorder.AudioSource
 
         private Thread _pushThread;
         private CancellationTokenSource _cts;
-        private volatile bool _paused;
+        private RecordingClock _pauseClock;
+        private bool _ownsPauseClock;
         private long _pushedSamples;
         private bool _disposed;
 
@@ -146,9 +152,18 @@ namespace ScreenRecorder.AudioSource
         /// <summary>Samples (per channel, 48 kHz) pushed to the recorder so far.</summary>
         public long PushedSamples => Interlocked.Read(ref _pushedSamples);
 
-        public void Pause() => _paused = true;
+        /// <summary>Pauses a source that has no recording clock to follow (otherwise: pause that one).</summary>
+        public void Pause()
+        {
+            if (_ownsPauseClock)
+                _pauseClock?.Pause();
+        }
 
-        public void Resume() => _paused = false;
+        public void Resume()
+        {
+            if (_ownsPauseClock)
+                _pauseClock?.Resume();
+        }
 
         public WasapiAudioSource(AudioSourceOptions options, Recorder recorder)
         {
@@ -157,11 +172,19 @@ namespace ScreenRecorder.AudioSource
 
             _recorder = recorder ?? throw new ArgumentNullException(nameof(recorder));
 
+            _log = options.Log;
+
             if (options.CaptureSystemAudio)
-                _loopback = new Channel(new LoopbackCapture(NullIfEmpty(options.SystemAudioDeviceId)));
+            {
+                _loopback = new Channel(new LoopbackCapture(NullIfEmpty(options.SystemAudioDeviceId))
+                    { Log = _log, LogName = "system sound" });
+            }
 
             if (options.CaptureMicrophone)
-                _mic = new Channel(new MicrophoneCapture(NullIfEmpty(options.MicrophoneDeviceId)));
+            {
+                _mic = new Channel(new MicrophoneCapture(NullIfEmpty(options.MicrophoneDeviceId))
+                    { Log = _log, LogName = "microphone" });
+            }
 
             _mixer = new AudioMixer(_loopback?.Timeline, _mic?.Timeline);
         }
@@ -185,14 +208,22 @@ namespace ScreenRecorder.AudioSource
 
         /// <summary>
         /// Starts capturing. <paramref name="t0"/> is the recording origin (QPC ticks) shared
-        /// with the video source: sample 0 sits exactly there.
+        /// with the video source: sample 0 sits exactly there. With
+        /// <paramref name="recordingClock"/> (started at the same origin) the source pauses
+        /// whenever that clock is paused — and for exactly as long as the video does; without
+        /// it, <see cref="Pause"/> / <see cref="Resume"/>.
         /// </summary>
-        public void Start(long t0)
+        public void Start(long t0, RecordingClock recordingClock = null)
         {
             if (_pushThread != null)
                 return;
 
             _t0 = t0;
+            _ownsPauseClock = recordingClock == null;
+            _pauseClock = recordingClock ?? new RecordingClock();
+            if (_ownsPauseClock)
+                _pauseClock.Start(t0);
+
             _loopback?.Capture.Start();
             _mic?.Capture.Start();
 
@@ -220,8 +251,7 @@ namespace ScreenRecorder.AudioSource
             using var waiter = new PrecisionWaiter();
 
             long cumulative = 0;
-            long pausedTotal = 0;
-            long pauseStart = 0;
+            bool wasPaused = false;
             short[] s16 = new short[Block * OutChannels];
 
             try
@@ -229,19 +259,19 @@ namespace ScreenRecorder.AudioSource
                 while (!ct.IsCancellationRequested)
                 {
                     // Paused: hold the sample count (audio PTS = sample count, so paused time is
-                    // excluded) and shift the pacing reference forward on resume so no burst follows.
-                    if (_paused)
+                    // excluded). The paused time comes from the recording's clock — the same
+                    // figure the video grid shifts by — and moves the pacing reference forward,
+                    // so no burst follows the resume.
+                    if (_pauseClock.GetPauseState(out long pausedTotal))
                     {
-                        if (pauseStart == 0)
-                            pauseStart = Stopwatch.GetTimestamp();
+                        wasPaused = true;
                         Thread.Sleep(10);
                         continue;
                     }
 
-                    if (pauseStart != 0)
+                    if (wasPaused)
                     {
-                        pausedTotal += Stopwatch.GetTimestamp() - pauseStart;
-                        pauseStart = 0;
+                        wasPaused = false;
 
                         // What was captured during the pause must not leak into the recording.
                         _loopback?.Timeline.Clear();
@@ -252,6 +282,10 @@ namespace ScreenRecorder.AudioSource
                     waiter.WaitUntil(target, ct);
                     if (ct.IsCancellationRequested)
                         break;
+
+                    // Paused while waiting (or paused and resumed): the block's time moved.
+                    if (_pauseClock.GetPauseState(out long pausedNow) || pausedNow != pausedTotal)
+                        continue;
 
                     long blockTs = _t0 + AudioHelper.GetDurationFromSamples(cumulative, OutRate);
                     _mixer.MixBlock(s16, Block);
@@ -266,11 +300,28 @@ namespace ScreenRecorder.AudioSource
                     Interlocked.Exchange(ref _pushedSamples, cumulative);
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 // The audio thread must never take the process down; the recording continues
                 // without further audio.
+                _log.Note("The audio thread failed; the rest of the recording has no sound", ex);
             }
+        }
+
+        /// <summary>
+        /// One line on how the buffers fared — silence that stood in for missing data, and
+        /// data thrown away because nobody took it — for the note written when a recording ends.
+        /// </summary>
+        public string DescribeBuffers()
+        {
+            static string One(string name, Channel channel)
+                => channel == null
+                    ? null
+                    : $"{name} (active {channel.Capture.IsActive}, silence-filled {channel.Timeline.UnderrunFrames} frames, discarded {channel.Timeline.OverflowFrames})";
+
+            string system = One("system sound", _loopback);
+            string mic = One("microphone", _mic);
+            return system != null && mic != null ? system + ", " + mic : system ?? mic ?? "no source";
         }
 
         public void Stop()

@@ -11,6 +11,13 @@ namespace ScreenRecorder.DirectX
     /// </summary>
     public sealed class Direct3D11Device : IDisposable
     {
+        /// <summary>
+        /// GPU scheduling priority of the recording's devices (range -7..7, 0 = normal). When
+        /// the program being recorded keeps the GPU busy — a game — the capture's conversion
+        /// and copies otherwise queue up behind it and frames come late.
+        /// </summary>
+        public const int GpuThreadPriority = 5;
+
         public ID3D11Device Device { get; }
         public ID3D11DeviceContext Context { get; }
         public FeatureLevel FeatureLevel { get; }
@@ -37,6 +44,38 @@ namespace ScreenRecorder.DirectX
             // context. Enable D3D11 internal serialization so concurrent context calls are safe.
             using var multithread = context.QueryInterface<ID3D11Multithread>();
             multithread.SetMultithreadProtected(true);
+
+            RaiseGpuThreadPriority(device);
+        }
+
+        /// <summary>Raises a device's GPU scheduling priority; a refusal leaves it at normal.</summary>
+        internal static void RaiseGpuThreadPriority(ID3D11Device device)
+        {
+            try
+            {
+                using var dxgiDevice = device.QueryInterfaceOrNull<IDXGIDevice>();
+                dxgiDevice?.SetGPUThreadPriority(GpuThreadPriority);
+            }
+            catch
+            {
+                // Not supported by this driver: capture works at normal priority.
+            }
+        }
+
+        /// <summary>The device's current GPU scheduling priority (0 when it cannot be read).</summary>
+        public int GetGpuThreadPriority()
+        {
+            try
+            {
+                using var dxgiDevice = Device.QueryInterfaceOrNull<IDXGIDevice>();
+                if (dxgiDevice == null || dxgiDevice.GetGPUThreadPriority(out int priority).Failure)
+                    return 0;
+                return priority;
+            }
+            catch
+            {
+                return 0;
+            }
         }
 
         /// <summary>QI the DXGI device for the WGC WinRT device bridge.</summary>

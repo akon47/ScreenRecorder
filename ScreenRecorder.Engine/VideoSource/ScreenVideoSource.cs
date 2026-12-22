@@ -166,14 +166,16 @@ namespace ScreenRecorder.VideoSource
 
         /// <summary>
         /// Starts capturing. <paramref name="t0"/> is the recording origin (QPC ticks) shared
-        /// with the audio source: grid index 0 sits exactly there.
+        /// with the audio source: grid index 0 sits exactly there. With
+        /// <paramref name="recordingClock"/> (started at the same origin) the capture pauses
+        /// whenever that clock is paused; without it, <see cref="Pause"/> / <see cref="Resume"/>.
         /// </summary>
-        public void Start(long t0)
+        public void Start(long t0, RecordingClock recordingClock = null)
         {
             if (_clock != null)
                 return;
 
-            _clock = new PacedClock(_fpsNumerator, _fpsDenominator, t0, OnTick);
+            _clock = new PacedClock(_fpsNumerator, _fpsDenominator, t0, OnTick, recordingClock);
             foreach (LayerState layer in _layers)
                 layer.Capture.Start();
 

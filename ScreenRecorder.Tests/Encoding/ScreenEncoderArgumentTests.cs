@@ -184,6 +184,50 @@ namespace ScreenRecorder.Tests.Encoding
             Assert.AreEqual(0, events());
         }
 
+        /// <summary>A start that fails is noted with its cause — and the caller still gets the exception.</summary>
+        [TestMethod]
+        public void Start_Rejected_IsNotedInTheLog_WithoutTheFolder()
+        {
+            var log = new ListLog();
+            using var encoder = new ScreenEncoder(log);
+
+            Assert.ThrowsExactly<ArgumentException>(() => encoder.Start(new RecordingOptions
+            {
+                Url = OutputPath,
+                DeviceName = @"\\.\DISPLAY_DOES_NOT_EXIST",
+                RecordSystemAudio = false,
+                AudioCodec = AudioCodec.None,
+            }));
+
+            var notes = log.Notes;
+            Assert.AreEqual(1, notes.Length);
+            StringAssert.Contains(notes[0].Message, "could not be started");
+            Assert.IsInstanceOfType(notes[0].Error, typeof(ArgumentException));
+            Assert.IsFalse(notes[0].Message.Contains(_tempDir), "the log must not carry the user's folders");
+        }
+
+        private sealed class ThrowingLog : IEngineLog
+        {
+            public void Write(string message, Exception error = null) => throw new InvalidOperationException("log is broken");
+        }
+
+        /// <summary>A log that fails must not change what the engine does.</summary>
+        [TestMethod]
+        public void Start_Rejected_WithABrokenLog_StillThrowsTheRealError()
+        {
+            using var encoder = new ScreenEncoder(new ThrowingLog());
+
+            Assert.ThrowsExactly<ArgumentException>(() => encoder.Start(new RecordingOptions
+            {
+                Url = OutputPath,
+                DeviceName = @"\\.\DISPLAY_DOES_NOT_EXIST",
+                RecordSystemAudio = false,
+                AudioCodec = AudioCodec.None,
+            }));
+
+            AssertStoppedAndNothingWritten(encoder);
+        }
+
         [TestMethod]
         public void Start_DesktopRegionOutsideEveryDisplay_ThrowsAndStaysStopped()
         {

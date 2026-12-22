@@ -9,6 +9,10 @@ namespace ScreenRecorder.Encoder
     /// screen produces no frames, but time still passes). Timestamps are passed in so the logic
     /// is deterministic under test; the parameterless members use the real QPC clock.
     /// Thread-safe.
+    ///
+    /// It is also the one place that knows when the recording is paused and for how long it
+    /// has been: the video grid and the audio sample clock both shift their reference by
+    /// <see cref="GetPauseState"/>, so a pause takes exactly the same time out of both.
     /// </summary>
     public sealed class RecordingClock
     {
@@ -40,6 +44,19 @@ namespace ScreenRecorder.Encoder
         public bool IsPaused
         {
             get { lock (_lock) return _paused; }
+        }
+
+        /// <summary>
+        /// Whether the recording is paused right now, and the time (QPC ticks) the pauses that
+        /// already ended took. The pacing threads add that to the recording origin.
+        /// </summary>
+        public bool GetPauseState(out long pausedTicks)
+        {
+            lock (_lock)
+            {
+                pausedTicks = _pausedTotal;
+                return _paused;
+            }
         }
 
         public void Start() => Start(Stopwatch.GetTimestamp());
