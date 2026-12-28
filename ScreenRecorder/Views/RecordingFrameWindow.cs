@@ -43,7 +43,7 @@ namespace ScreenRecorder.Views
             }
         }
 
-        /// <param name="desktopRegion">Recorded rectangle in (DPI-virtualized) desktop coordinates.</param>
+        /// <param name="desktopRegion">Recorded rectangle in desktop pixels.</param>
         /// <param name="followWindow">Window to track, or zero for a fixed area.</param>
         /// <param name="isRecording">See <see cref="IsRecording"/>.</param>
         public RecordingFrameWindow(Rect desktopRegion, IntPtr followWindow, bool isRecording = true)
@@ -62,15 +62,11 @@ namespace ScreenRecorder.Views
             WindowStartupLocation = WindowStartupLocation.Manual;
             SnapsToDevicePixels = true;
 
-            _border = new Border
-            {
-                BorderThickness = new Thickness(BorderWidth),
-                SnapsToDevicePixels = true,
-            };
+            _border = new Border { SnapsToDevicePixels = true };
             Content = _border;
             IsRecording = isRecording;
 
-            SetRegion(desktopRegion);
+            _region = desktopRegion;
         }
 
         private void SetRegion(Rect region)
@@ -79,10 +75,28 @@ namespace ScreenRecorder.Views
                 return;
 
             _region = region;
-            Left = region.X - BorderWidth;
-            Top = region.Y - BorderWidth;
-            Width = region.Width + BorderWidth * 2;
-            Height = region.Height + BorderWidth * 2;
+            Place();
+        }
+
+        /// <summary>
+        /// Lays the border around the region: a whole number of pixels wide, so that it is sharp
+        /// and its inner edge is exactly the edge of what is recorded, whatever the scale.
+        /// </summary>
+        private void Place()
+        {
+            DesktopPlacement.MoveTo(this, _region.X, _region.Y);
+            double scale = DesktopPlacement.GetScale(this);
+            double pixels = Math.Max(1, Math.Round(BorderWidth * scale));
+            _border.BorderThickness = new Thickness(pixels / scale);
+            DesktopPlacement.SetBounds(this, Rect.Inflate(_region, pixels, pixels));
+        }
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+
+            // The scale of the monitor was changed, or a followed window went to another one.
+            Dispatcher.BeginInvoke(new Action(Place));
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -95,6 +109,7 @@ namespace ScreenRecorder.Views
                 | NativeMethods.WS_EX_TRANSPARENT | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW));
 
             CaptureExclusionService.ExcludeAlways(this);
+            Place();
 
             if (_followWindow != IntPtr.Zero)
             {

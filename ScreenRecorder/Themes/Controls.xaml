@@ -96,6 +96,12 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
     </Style>
 
+    <!--  The text of a message window.  -->
+    <Style x:Key="MessageTextBlockStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BodyTextBlockStyle}">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="LineHeight" Value="19" />
+    </Style>
+
     <Style x:Key="SubtitleTextBlockStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource BodyTextBlockStyle}">
         <Setter Property="FontFamily" Value="{StaticResource AppDisplayFontFamily}" />
         <Setter Property="FontSize" Value="13" />

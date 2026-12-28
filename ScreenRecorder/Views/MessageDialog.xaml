@@ -2,6 +2,7 @@
     x:Class="ScreenRecorder.Views.MessageDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ScreenRecorder.Controls"
     xmlns:properties="clr-namespace:ScreenRecorder.Properties"
     xmlns:theming="clr-namespace:ScreenRecorder.Theming"
     Title="Screen Recorder"
@@ -18,7 +19,6 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
-    TextOptions.TextFormattingMode="Display"
     theming:WindowBackdrop.Kind="Mica"
     >
     <!--  A small content dialog (WinUI ContentDialog look): message on top, button bar below.  -->
@@ -52,14 +52,11 @@
                     Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                     Text="{StaticResource Glyph.Error}"
                     />
-                <TextBlock
+                <controls:WordWrapText
                     x:Name="MessageText"
                     Grid.Column="1"
-                    Style="{StaticResource BodyTextBlockStyle}"
-                    FontSize="13"
-                    LineHeight="19"
-                    TextTrimming="None"
-                    TextWrapping="Wrap"
+                    VerticalAlignment="Center"
+                    TextStyle="{StaticResource MessageTextBlockStyle}"
                     />
             </Grid>
 

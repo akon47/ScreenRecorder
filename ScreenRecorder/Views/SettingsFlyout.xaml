@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:behaviors="clr-namespace:ScreenRecorder.Behaviors"
+    xmlns:controls="clr-namespace:ScreenRecorder.Controls"
     xmlns:properties="clr-namespace:ScreenRecorder.Properties"
     xmlns:theming="clr-namespace:ScreenRecorder.Theming"
     xmlns:vm="clr-namespace:ScreenRecorder.ViewModels"
@@ -24,7 +25,6 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
-    TextOptions.TextFormattingMode="Display"
     theming:WindowBackdrop.Kind="Acrylic"
     >
     <!--
@@ -528,12 +528,10 @@
                         Foreground="{DynamicResource SystemFillColorCautionBrush}"
                         Text="{StaticResource Glyph.Warning}"
                         />
-                    <TextBlock
+                    <controls:WordWrapText
                         Grid.Column="1"
-                        Style="{StaticResource BodyTextBlockStyle}"
                         Text="{x:Static properties:Resources.HardwareEncoderNotFoundWarning}"
-                        TextTrimming="None"
-                        TextWrapping="Wrap"
+                        TextStyle="{StaticResource BodyTextBlockStyle}"
                         />
                 </Grid>
             </Border>

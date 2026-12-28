@@ -70,11 +70,13 @@ namespace ScreenRecorder.Views
                 | NativeMethods.WS_EX_TRANSPARENT | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW));
         }
 
-        /// <summary>Plays the ring centered on <paramref name="center"/> (desktop coordinates).</summary>
+        /// <summary>Plays the ring centered on <paramref name="center"/> (desktop pixels).</summary>
         public void Play(Point center, bool rightButton)
         {
-            Left = center.X - Size / 2;
-            Top = center.Y - Size / 2;
+            // Onto the monitor first: its scale decides how many pixels the ring is.
+            DesktopPlacement.MoveTo(this, center.X, center.Y);
+            double size = Size * DesktopPlacement.GetScale(this);
+            DesktopPlacement.SetBounds(this, new Rect(center.X - size / 2, center.Y - size / 2, size, size));
             _ring.Stroke = rightButton ? RightBrush : LeftBrush;
 
             if (!IsVisible)

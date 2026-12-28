@@ -3,14 +3,14 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using ScreenRecorder.Theming;
 
 namespace ScreenRecorder.Region
 {
     /// <summary>
     /// One selection overlay covering exactly ONE monitor, created and coordinated by
-    /// <see cref="RegionSelectorSession"/>. Per-monitor windows are required for mixed-DPI
-    /// setups: DWM scales a DPI-unaware window by a single monitor's factor, so one
-    /// desktop-spanning window cannot cover a 100%+200% layout.
+    /// <see cref="RegionSelectorSession"/>. A window is drawn in the scale of a single monitor, so
+    /// one window spanning a 100 % and a 200 % monitor could match only one of them.
     /// </summary>
     public partial class RegionSelectorWindow : Window
     {
@@ -49,60 +49,45 @@ namespace ScreenRecorder.Region
                 throw new InvalidOperationException("width or height is zero");
             }
 
-            Left = bounds.Left;
-            Top = bounds.Top;
-            Width = bounds.Width;
-            Height = bounds.Height;
-
             if (!showMenu)
             {
                 regionMenuRoot.Visibility = Visibility.Collapsed;
             }
 
-            // GDI screen reads are physical pixels (never DPI-virtualized): capture the monitor's
-            // PHYSICAL rect and scale it to the window's (virtualized) size. Capturing the virtual
-            // rect on a scaled monitor grabs only its top-left portion (200% → top-left quarter).
-            var monitorInfo = ScreenRecorder.DirectX.MonitorInfo.GetMonitorInfo(screen.DeviceName);
-            int physicalLeft = monitorInfo?.PhysicalLeft ?? bounds.Left;
-            int physicalTop = monitorInfo?.PhysicalTop ?? bounds.Top;
-            int physicalWidth = monitorInfo?.PhysicalWidth ?? bounds.Width;
-            int physicalHeight = monitorInfo?.PhysicalHeight ?? bounds.Height;
+            Background = CaptureScreen(bounds);
 
-            using (var physicalBitmap = new System.Drawing.Bitmap(physicalWidth, physicalHeight))
-            {
-                using (var g = System.Drawing.Graphics.FromImage(physicalBitmap))
-                {
-                    g.CopyFromScreen(physicalLeft, physicalTop, 0, 0, new System.Drawing.Size(physicalWidth, physicalHeight), System.Drawing.CopyPixelOperation.SourceCopy);
-                }
-
-                var displayBitmap = physicalBitmap;
-                if (physicalWidth != bounds.Width || physicalHeight != bounds.Height)
-                {
-                    displayBitmap = new System.Drawing.Bitmap(bounds.Width, bounds.Height);
-                    using (var g = System.Drawing.Graphics.FromImage(displayBitmap))
-                    {
-                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                        g.DrawImage(physicalBitmap, new System.Drawing.Rectangle(0, 0, bounds.Width, bounds.Height));
-                    }
-                }
-
-                try
-                {
-                    ImageBrush imageBrush = new ImageBrush(ToImageSource(displayBitmap));
-                    imageBrush.Freeze();
-                    Background = imageBrush;
-                }
-                finally
-                {
-                    if (!ReferenceEquals(displayBitmap, physicalBitmap))
-                    {
-                        displayBitmap.Dispose();
-                    }
-                }
-            }
+            // Exactly the monitor, pixel for pixel, whatever its scale.
+            DesktopPlacement.SetBounds(this, DesktopPlacement.ToRect(bounds));
 
             regionSelector.Attach(session, screen.DeviceName, new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height));
             regionSelector.StartSelection();
+        }
+
+        /// <summary>
+        /// The monitor as it is now, to be shown frozen behind the selection. When Windows does
+        /// not let it be read, the live screen shows through instead (one step from fully
+        /// transparent, so that the mouse still reaches this window).
+        /// </summary>
+        private static Brush CaptureScreen(System.Drawing.Rectangle bounds)
+        {
+            Brush brush;
+            try
+            {
+                using var bitmap = new System.Drawing.Bitmap(bounds.Width, bounds.Height);
+                using (var g = System.Drawing.Graphics.FromImage(bitmap))
+                {
+                    g.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, System.Drawing.CopyPixelOperation.SourceCopy);
+                }
+
+                brush = new ImageBrush(ToImageSource(bitmap));
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                brush = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+            }
+
+            brush.Freeze();
+            return brush;
         }
 
         [System.Runtime.InteropServices.DllImport("gdi32.dll", EntryPoint = "DeleteObject")]

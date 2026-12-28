@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:ScreenRecorder.Shortcut"
     xmlns:behaviors="clr-namespace:ScreenRecorder.Behaviors"
+    xmlns:controls="clr-namespace:ScreenRecorder.Controls"
     xmlns:properties="clr-namespace:ScreenRecorder.Properties"
     xmlns:theming="clr-namespace:ScreenRecorder.Theming"
     Title="{x:Static properties:Resources.ShortcutSettings}"
@@ -20,7 +21,6 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
-    TextOptions.TextFormattingMode="Display"
     theming:WindowBackdrop.Kind="Mica"
     >
     <!--  Keyboard-shortcut editor: one row per shortcut, in a small dialog with its own title bar.  -->
@@ -64,12 +64,10 @@
             </Grid>
 
             <StackPanel Grid.Row="1" Margin="16,2,16,16">
-                <TextBlock
-                    Style="{StaticResource CaptionTextBlockStyle}"
+                <controls:WordWrapText
                     Margin="1,0,0,10"
                     Text="{x:Static properties:Resources.ShortcutSettingsHint}"
-                    TextTrimming="None"
-                    TextWrapping="Wrap"
+                    TextStyle="{StaticResource CaptionTextBlockStyle}"
                     />
                 <Border Style="{StaticResource CardBorderStyle}" Padding="12,8,10,8">
                     <ItemsControl

@@ -2,6 +2,7 @@
     x:Class="ScreenRecorder.Views.UpdateWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ScreenRecorder.Controls"
     xmlns:properties="clr-namespace:ScreenRecorder.Properties"
     xmlns:theming="clr-namespace:ScreenRecorder.Theming"
     xmlns:viewModels="clr-namespace:ScreenRecorder.ViewModels"
@@ -19,7 +20,6 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
-    TextOptions.TextFormattingMode="Display"
     theming:WindowBackdrop.Kind="Mica"
     >
     <!--
@@ -73,31 +73,25 @@
                 </TextBlock>
 
                 <StackPanel Grid.Column="1">
-                    <TextBlock
-                        Style="{StaticResource BodyTextBlockStyle}"
-                        FontSize="13"
-                        LineHeight="19"
+                    <controls:WordWrapText
                         Text="{Binding Message}"
-                        TextTrimming="None"
-                        TextWrapping="Wrap"
+                        TextStyle="{StaticResource MessageTextBlockStyle}"
                         />
-                    <TextBlock
+                    <controls:WordWrapText
                         Margin="0,3,0,0"
-                        LineHeight="17"
                         Text="{Binding Detail}"
-                        TextTrimming="None"
-                        TextWrapping="Wrap"
+                        TextStyle="{StaticResource CaptionTextBlockStyle}"
                         >
-                        <TextBlock.Style>
-                            <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                        <controls:WordWrapText.Style>
+                            <Style TargetType="{x:Type controls:WordWrapText}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Detail}" Value="{x:Null}">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </controls:WordWrapText.Style>
+                    </controls:WordWrapText>
 
                     <ProgressBar
                         Height="4"

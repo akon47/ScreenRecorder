@@ -1,10 +1,12 @@
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using ScreenRecorder.Services;
+using ScreenRecorder.Theming;
 using ScreenRecorder.ViewModels;
 
 namespace ScreenRecorder.Views
@@ -18,7 +20,7 @@ namespace ScreenRecorder.Views
     {
         private const int WmWindowPosChanging = 0x0046;
 
-        /// <summary>Distance (pixels) within which the window snaps to a work-area edge.</summary>
+        /// <summary>Distance (at 100 % scale) within which the window snaps to a work-area edge.</summary>
         private const int SnapDistance = 15;
 
         private readonly MainViewModel _viewModel;
@@ -27,6 +29,7 @@ namespace ScreenRecorder.Views
         private SettingsFlyout _flyout;
         private DateTime _flyoutClosedAt = DateTime.MinValue;
         private readonly TrayIconService _tray;
+        private bool _placed;
 
         public MainWindow(MainViewModel viewModel, SettingsStore store, CaptureExclusionService exclusion, TrayIconService tray = null)
         {
@@ -38,7 +41,6 @@ namespace ScreenRecorder.Views
             InitializeComponent();
             DataContext = viewModel;
 
-            RestorePosition();
             exclusion.Register(this);
 
             // No tooltips while recording: they are separate popup windows and would end up
@@ -48,50 +50,66 @@ namespace ScreenRecorder.Views
 
         #region Position
 
+        /// <summary>The settings hold desktop pixels; (-1, -1) = never placed.</summary>
+        private bool HasSavedPosition
+            => double.IsFinite(_settings.WindowLeft) && double.IsFinite(_settings.WindowTop)
+                && !(_settings.WindowLeft == -1 && _settings.WindowTop == -1);
+
+        /// <summary>
+        /// Goes to the monitor first — its scale decides how large the toolbar becomes — and
+        /// then to the exact place, which is checked once more when the first layout is final.
+        /// </summary>
         private void RestorePosition()
         {
-            var workArea = SystemParameters.WorkArea;
-            double left = _settings.WindowLeft;
-            double top = _settings.WindowTop;
+            Rect workArea = DesktopPlacement.ToRect(System.Windows.Forms.Screen.PrimaryScreen.WorkingArea);
+            if (HasSavedPosition)
+                DesktopPlacement.MoveTo(this, _settings.WindowLeft, _settings.WindowTop);
+            else
+                DesktopPlacement.MoveTo(this, workArea.X, workArea.Y);
 
-            if (left < 0 || top < 0 || double.IsNaN(left) || double.IsNaN(top))
+            Place();
+            ContentRendered += (s, e) =>
             {
-                // First run: top-right corner of the primary work area.
-                Loaded += (s, e) =>
+                if (_placed)
+                    return;
+
+                Place();
+                _placed = true;
+            };
+
+            void Place()
+            {
+                Rect bounds = DesktopPlacement.GetBounds(this);
+                if (HasSavedPosition)
                 {
-                    Left = Math.Max(workArea.Left, workArea.Right - ActualWidth - 24);
-                    Top = workArea.Top + 24;
-                };
-                return;
+                    // Pulled back when the saved position is on a display that is gone.
+                    bounds.Location = new Point(_settings.WindowLeft, _settings.WindowTop);
+                    bounds = DesktopPlacement.KeepVisible(bounds,
+                        System.Windows.Forms.Screen.AllScreens.Select(x => DesktopPlacement.ToRect(x.Bounds)).ToArray());
+                }
+                else
+                {
+                    // First run: top-right corner of the primary work area.
+                    double margin = 24 * DesktopPlacement.GetScale(this);
+                    bounds.Location = new Point(Math.Max(workArea.Left, workArea.Right - bounds.Width - margin), workArea.Top + margin);
+                }
+
+                DesktopPlacement.MoveTo(this, bounds.X, bounds.Y);
             }
-
-            Left = left;
-            Top = top;
-            Loaded += (s, e) => EnsureOnScreen();
-        }
-
-        /// <summary>Pulls the window back when its saved position is on a display that is gone.</summary>
-        private void EnsureOnScreen()
-        {
-            double virtualLeft = SystemParameters.VirtualScreenLeft;
-            double virtualTop = SystemParameters.VirtualScreenTop;
-            double virtualRight = virtualLeft + SystemParameters.VirtualScreenWidth;
-            double virtualBottom = virtualTop + SystemParameters.VirtualScreenHeight;
-
-            if (Left + ActualWidth > virtualRight) Left = virtualRight - ActualWidth;
-            if (Top + ActualHeight > virtualBottom) Top = virtualBottom - ActualHeight;
-            if (Left < virtualLeft) Left = virtualLeft;
-            if (Top < virtualTop) Top = virtualTop;
         }
 
         protected override void OnLocationChanged(EventArgs e)
         {
             base.OnLocationChanged(e);
 
-            if (WindowState == WindowState.Normal && IsLoaded)
+            if (WindowState == WindowState.Normal && _placed)
             {
-                _settings.WindowLeft = Left;
-                _settings.WindowTop = Top;
+                Rect bounds = DesktopPlacement.GetBounds(this);
+                if (!bounds.IsEmpty)
+                {
+                    _settings.WindowLeft = bounds.X;
+                    _settings.WindowTop = bounds.Y;
+                }
             }
 
             _flyout?.Close();
@@ -100,6 +118,7 @@ namespace ScreenRecorder.Views
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
+            RestorePosition();
             ((HwndSource)PresentationSource.FromVisual(this)).AddHook(WndProc);
         }
 
@@ -132,7 +151,7 @@ namespace ScreenRecorder.Views
             int height = position.Cy;
             if ((position.Flags & SwpNoSize) != 0)
             {
-                if (!GetWindowRect(hwnd, out NativeRect rect))
+                if (!NativeMethods.GetWindowRect(hwnd, out NativeMethods.RECT rect))
                     return IntPtr.Zero;
 
                 width = rect.Right - rect.Left;
@@ -141,13 +160,15 @@ namespace ScreenRecorder.Views
 
             var workArea = System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
 
-            if (Math.Abs(position.X - workArea.Left) <= SnapDistance)
+            double snap = SnapDistance * DesktopPlacement.GetScale(this);
+
+            if (Math.Abs(position.X - workArea.Left) <= snap)
                 position.X = workArea.Left;
-            if (Math.Abs(position.Y - workArea.Top) <= SnapDistance)
+            if (Math.Abs(position.Y - workArea.Top) <= snap)
                 position.Y = workArea.Top;
-            if (Math.Abs(position.X + width - workArea.Right) <= SnapDistance)
+            if (Math.Abs(position.X + width - workArea.Right) <= snap)
                 position.X = workArea.Right - width;
-            if (Math.Abs(position.Y + height - workArea.Bottom) <= SnapDistance)
+            if (Math.Abs(position.Y + height - workArea.Bottom) <= snap)
                 position.Y = workArea.Bottom - height;
 
             Marshal.StructureToPtr(position, lParam, false);
@@ -156,16 +177,6 @@ namespace ScreenRecorder.Views
 
         private const int SwpNoSize = 0x0001;
         private const int SwpNoMove = 0x0002;
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct NativeRect
-        {
-            public int Left, Top, Right, Bottom;
-        }
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
 
         #endregion
 

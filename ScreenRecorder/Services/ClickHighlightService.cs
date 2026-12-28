@@ -119,8 +119,6 @@ namespace ScreenRecorder.Services
             if (_thread == null)
                 return;
 
-            // Read the position here, on the UI thread: it is then in the same (possibly
-            // DPI-virtualized) coordinates WPF positions windows in.
             System.Drawing.Point position = System.Windows.Forms.Cursor.Position;
 
             _ring ??= new ClickRingWindow();
