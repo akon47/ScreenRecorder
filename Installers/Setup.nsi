@@ -1,5 +1,5 @@
 ﻿; Screen Recorder NSIS installer.
-; Modern Unicode installer (EN + KO), self-contained .NET 9 + bundled FFmpeg.
+; Modern Unicode installer (EN + KO), self-contained .NET 10 + bundled FFmpeg.
 ; Replaces the legacy Visual Studio Deployment (.vdproj) MSI.
 ;
 ; The AUTO_INSTALL / AUTO_UNINSTALL blocks are regenerated from publish\x64 by

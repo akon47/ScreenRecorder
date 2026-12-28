@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
+using ScreenRecorder.Theming;
 using ScreenRecorder.ViewModels;
 
 namespace ScreenRecorder.Views
@@ -34,25 +35,17 @@ namespace ScreenRecorder.Views
         /// </summary>
         public void ShowBelow(Window anchor)
         {
-            Left = anchor.Left;
-            Top = anchor.Top + anchor.ActualHeight + Gap;
+            Rect anchorBounds = DesktopPlacement.GetBounds(anchor);
+            double gap = Gap * DesktopPlacement.GetScale(anchor);
+            DesktopPlacement.MoveTo(this, anchorBounds.Left, anchorBounds.Bottom + gap);
             Show();
             Activate();
 
             // The height is only known once laid out (SizeToContent).
             var screen = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(anchor).Handle);
-            var workArea = screen.WorkingArea;
-
-            if (Top + ActualHeight > workArea.Bottom)
-            {
-                double above = anchor.Top - ActualHeight - Gap;
-                Top = above >= workArea.Top ? above : Math.Max(workArea.Top, workArea.Bottom - ActualHeight);
-            }
-
-            if (Left + ActualWidth > workArea.Right)
-                Left = workArea.Right - ActualWidth;
-            if (Left < workArea.Left)
-                Left = workArea.Left;
+            Rect place = DesktopPlacement.PlaceBelow(anchorBounds, DesktopPlacement.GetBounds(this).Size, gap,
+                DesktopPlacement.ToRect(screen.WorkingArea));
+            DesktopPlacement.MoveTo(this, place.X, place.Y);
         }
 
         protected override void OnDeactivated(EventArgs e)

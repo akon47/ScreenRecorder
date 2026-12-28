@@ -107,15 +107,24 @@ namespace ScreenRecorder.Views
             long style = NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE).ToInt64();
             NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE,
                 new IntPtr(style | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW));
+
+            // On the primary monitor from the start, so that it is laid out in that one's scale.
+            PlaceInCorner();
+        }
+
+        private void PlaceInCorner()
+        {
+            Rect workArea = DesktopPlacement.ToRect(System.Windows.Forms.Screen.PrimaryScreen.WorkingArea);
+            Rect bounds = DesktopPlacement.GetBounds(this);
+            double margin = ScreenMargin * DesktopPlacement.GetScale(this);
+            DesktopPlacement.MoveTo(this, workArea.Right - bounds.Width - margin, workArea.Bottom - bounds.Height - margin);
         }
 
         protected override void OnContentRendered(EventArgs e)
         {
             base.OnContentRendered(e);
 
-            var workArea = SystemParameters.WorkArea;
-            Left = workArea.Right - ActualWidth - ScreenMargin;
-            Top = workArea.Bottom - ActualHeight - ScreenMargin;
+            PlaceInCorner();
             _timer.Start();
         }
 

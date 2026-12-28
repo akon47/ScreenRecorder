@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Regenerates the AUTO_INSTALL / AUTO_UNINSTALL blocks in Setup.nsi from the actual files in
-    publish\x64 (self-contained .NET 9 + bundled FFmpeg). Root files go in SEC02; every
+    publish\x64 (self-contained .NET 10 + bundled FFmpeg). Root files go in SEC02; every
     subdirectory (the .NET satellite language folders) is recursed and laid out under $INSTDIR.
 
 .PARAMETER PublishDir

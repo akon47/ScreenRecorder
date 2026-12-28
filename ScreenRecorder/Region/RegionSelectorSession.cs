@@ -7,9 +7,8 @@ namespace ScreenRecorder.Region
 {
     /// <summary>
     /// Shows one <see cref="RegionSelectorWindow"/> per monitor and coordinates them as a single
-    /// modal selection. A single desktop-spanning window cannot cover mixed-DPI monitors: DWM
-    /// scales a DPI-unaware window by exactly one monitor's factor, so on a 100%+200% layout the
-    /// scaled monitor was only partially covered by the overlay (issue #58 follow-up).
+    /// modal selection. A single desktop-spanning window cannot cover monitors of different
+    /// scales: a window is drawn in the scale of exactly one of them (issue #58 follow-up).
     /// </summary>
     public class RegionSelectorSession
     {

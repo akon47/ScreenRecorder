@@ -20,7 +20,6 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
-    TextOptions.TextFormattingMode="Display"
     theming:WindowBackdrop.Kind="Acrylic"
     >
     <!--

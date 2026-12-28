@@ -62,6 +62,7 @@ materials where available.
 
 **App**
 - English and Korean.
+- Sharp at every display scale (125 %, 150 %, …), also with a different scale on each monitor.
 - Settings are a plain JSON file (`%APPDATA%\ScreenRecorder\settings.json`). Settings of earlier versions are imported automatically.
 - Portable build: unzip and run; settings stay in a `UserData` folder next to the program.
 - **Updates itself**: a new version is announced once, and one click downloads it, installs it and opens the app again. Before the download is run it is checked against a signature the app carries. Looking for a version fetches two small files from this repository's releases and sends nothing about you or your PC; it can be switched off in the advanced settings. (The portable build points you to the download page instead.)
@@ -85,7 +86,7 @@ materials where available.
 
 ## 👨‍💻 Build
 
-- .NET 9 SDK (`win-x64`)
+- .NET 10 SDK (`win-x64`)
 - Windows 10 64-bit or newer
 
 FFmpeg shared libraries are not committed. Before building or running, place the **5** FFmpeg 8.x

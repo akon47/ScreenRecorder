@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows10.0.20348.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.20348.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.18362.0</TargetPlatformMinVersion>
     <PlatformTarget>x64</PlatformTarget>
     <UseWPF>true</UseWPF>
@@ -10,12 +10,16 @@
     <RootNamespace>ScreenRecorder</RootNamespace>
     <AssemblyName>ScreenRecorder</AssemblyName>
     <ApplicationIcon>icon.ico</ApplicationIcon>
+    <!-- Per-monitor DPI awareness is declared there; Windows Forms would rather have it set in
+         code, but this is a WPF app that only borrows a few Windows Forms types. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>disable</Nullable>
     <!-- Version is stamped from -p:Version at release (build_setup.bat / release.yml);
          this is the local default. AssemblyInfo.cs keeps only the attributes the SDK
          does not generate (ThemeInfo / DPI / ComVisible). -->
-    <Version>3.3.0</Version>
+    <Version>3.4.0</Version>
     <!--
       Runtime tuning for a recorder: concurrent (background) GC so collections do not stall the
       capture/encode threads, tiered PGO for the hot paths. Workstation GC (not Server): this is
@@ -28,7 +32,7 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
   </ItemGroup>
 
   <ItemGroup>

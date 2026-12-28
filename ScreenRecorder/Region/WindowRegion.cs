@@ -52,7 +52,7 @@ namespace ScreenRecorder.Region
 
         #endregion
 
-        /// <summary>Bounds in this process's (possibly DPI-virtualized) desktop coordinates.</summary>
+        /// <summary>Bounds in this process's desktop coordinates (real pixels: the app is DPI aware).</summary>
         public System.Windows.Rect Region { get; private set; }
 
         public IntPtr Hwnd { get; private set; }

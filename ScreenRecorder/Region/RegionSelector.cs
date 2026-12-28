@@ -3,14 +3,15 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using ScreenRecorder.Theming;
 
 namespace ScreenRecorder.Region
 {
     /// <summary>
     /// Selection surface for ONE monitor's overlay window (one instance per monitor, kept in
     /// sync by <see cref="RegionSelectorSession"/>). Mouse input arrives window-local and is
-    /// converted to desktop coordinates against the owning monitor's bounds, so results stay in
-    /// the same (possibly DPI-virtualized) desktop space the recorder maps from.
+    /// converted to desktop pixels against the owning monitor's bounds and scale — the space
+    /// the recorder works in.
     /// </summary>
     public class RegionSelector : FrameworkElement
     {
@@ -47,8 +48,6 @@ namespace ScreenRecorder.Region
         private WindowRegion[] _windowRegions;
         private string _deviceName;             // owning monitor
         private Rect _deviceBounds;             // owning monitor, desktop coordinates
-        private double _pixelScaleX = 1.0;      // virtual → physical pixels (size label)
-        private double _pixelScaleY = 1.0;
         private RegionSelectorSession _session; // shares the dragged rectangle across monitors
         #endregion
 
@@ -66,18 +65,14 @@ namespace ScreenRecorder.Region
             _session = session;
             _deviceName = deviceName;
             _deviceBounds = deviceBounds;
-
-            var monitor = ScreenRecorder.DirectX.MonitorInfo.GetMonitorInfo(deviceName);
-            if (monitor != null && monitor.Width > 0 && monitor.Height > 0)
-            {
-                _pixelScaleX = (double)monitor.PhysicalWidth / monitor.Width;
-                _pixelScaleY = (double)monitor.PhysicalHeight / monitor.Height;
-            }
         }
+
+        /// <summary>Pixels per WPF unit on this overlay's monitor.</summary>
+        private double PixelScale => VisualTreeHelper.GetDpi(this).DpiScaleX;
 
         private Point ToDesktop(Point localPoint)
         {
-            return new Point(localPoint.X + _deviceBounds.X, localPoint.Y + _deviceBounds.Y);
+            return ToDesktop(localPoint, _deviceBounds.TopLeft, PixelScale);
         }
 
         private Rect ToLocal(Rect desktopRect)
@@ -85,8 +80,16 @@ namespace ScreenRecorder.Region
             if (desktopRect.IsEmpty)
                 return Rect.Empty;
 
-            return new Rect(desktopRect.X - _deviceBounds.X, desktopRect.Y - _deviceBounds.Y, desktopRect.Width, desktopRect.Height);
+            return ToLocal(desktopRect, _deviceBounds.TopLeft, PixelScale);
         }
+
+        /// <summary>A point in the overlay (WPF units) → the desktop pixel it is on.</summary>
+        internal static Point ToDesktop(Point local, Point origin, double scale)
+            => new Point(origin.X + Math.Round(local.X * scale), origin.Y + Math.Round(local.Y * scale));
+
+        /// <summary>A rectangle in desktop pixels → the same rectangle in the overlay (WPF units).</summary>
+        internal static Rect ToLocal(Rect desktop, Point origin, double scale)
+            => new Rect((desktop.X - origin.X) / scale, (desktop.Y - origin.Y) / scale, desktop.Width / scale, desktop.Height / scale);
 
         #region Mouse Event Handlers
 
@@ -264,14 +267,24 @@ namespace ScreenRecorder.Region
             return brush;
         }
 
+        /// <summary>
+        /// A brush of the high-contrast theme follows the system colors, and such a brush cannot
+        /// be frozen: the pen gets a copy with the color it has now.
+        /// </summary>
+        internal static Pen CreateFrozenPen(Brush brush, double thickness)
+        {
+            var pen = new Pen(brush.IsFrozen ? brush : brush.CloneCurrentValue(), thickness);
+            pen.Freeze();
+            return pen;
+        }
+
         private void EnsurePens()
         {
             if (_selectorPen != null)
                 return;
 
             Brush accent = TryFindResource("AccentFillColorDefaultBrush") as Brush ?? Brushes.DeepSkyBlue;
-            _selectorPen = new Pen(accent, 2);
-            _selectorPen.Freeze();
+            _selectorPen = CreateFrozenPen(accent, 2);
             _selectorHaloPen = new Pen(CreateFrozenBrush(Color.FromArgb(120, 0, 0, 0)), 4);
             _selectorHaloPen.Freeze();
         }
@@ -362,8 +375,8 @@ namespace ScreenRecorder.Region
         /// <summary>Draws "1280 × 720" (real pixels) just above — or, when there is no room, inside — the selection.</summary>
         private void DrawSizeLabel(DrawingContext dc, Rect highlight, Rect bounds)
         {
-            int pixelWidth = (int)Math.Round(highlight.Width * _pixelScaleX) & ~1;
-            int pixelHeight = (int)Math.Round(highlight.Height * _pixelScaleY) & ~1;
+            int pixelWidth = (int)Math.Round(highlight.Width * PixelScale) & ~1;
+            int pixelHeight = (int)Math.Round(highlight.Height * PixelScale) & ~1;
 
             // A dragged area reports the size of the whole selection, not just this monitor's share.
             if (RegionSelectionMode == RegionSelectionMode.UserRegion && _session != null && !_session.Selection.IsEmpty)
@@ -377,7 +390,7 @@ namespace ScreenRecorder.Region
 
             string text = string.Format(CultureInfo.InvariantCulture, "{0} × {1}", pixelWidth, pixelHeight);
             var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                LabelTypeface, 12, Brushes.White, 1.0);
+                LabelTypeface, 12, Brushes.White, null, TextClarity.ModeFor(PixelScale), VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
             const double padX = 8, padY = 4, gap = 6;
             double labelWidth = formatted.Width + padX * 2;

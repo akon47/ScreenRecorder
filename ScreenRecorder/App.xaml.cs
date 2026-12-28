@@ -26,6 +26,8 @@ namespace ScreenRecorder
             ApplyLanguageOverride(e.Args);
             ApplyThemeOverride(e.Args);
 
+            TextClarity.Register();
+
             // Before any window exists: decide GPU vs software rendering for this machine.
             RenderModeHelper.Initialize();
             RenderModeHelper.Changed += (s, a) => ThemeManager.Refresh(this);

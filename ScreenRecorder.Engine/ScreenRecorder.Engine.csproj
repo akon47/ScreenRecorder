@@ -6,7 +6,7 @@
     the GIF writer. The WPF app drives it through ScreenEncoder + RecordingOptions.
   -->
   <PropertyGroup>
-    <TargetFramework>net9.0-windows10.0.20348.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.20348.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.18362.0</TargetPlatformMinVersion>
     <RootNamespace>ScreenRecorder</RootNamespace>
     <AssemblyName>ScreenRecorder.Engine</AssemblyName>

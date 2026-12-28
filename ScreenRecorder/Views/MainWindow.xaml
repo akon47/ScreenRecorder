@@ -27,7 +27,6 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
-    TextOptions.TextFormattingMode="Display"
     theming:WindowBackdrop.Kind="Mica"
     >
     <!--
@@ -144,7 +143,7 @@
                 <MenuItem.Icon>
                     <TextBlock
                         FontFamily="{StaticResource AppFontFamily}"
-                        FontSize="8.5"
+                        FontSize="9"
                         FontWeight="Bold"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"

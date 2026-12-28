@@ -9,7 +9,7 @@ or the rules below change.
 
 ## What this is
 
-**Screen Recorder** — a small Windows screen recorder (WPF, .NET 9). Repo:
+**Screen Recorder** — a small Windows screen recorder (WPF, .NET 10). Repo:
 `github.com/akon47/ScreenRecorder`. Published on **winget as `kimhwan.ScreenRecorder`** — this
 exact PackageIdentifier is **fixed**. **Do NOT change the publisher prefix**: a different prefix
 is a different winget package, and existing users would be orphaned with no upgrade path.
@@ -129,14 +129,15 @@ ScreenRecorder/                  the app (WPF)
     ShortcutService              global hotkeys      CaptureExclusionService   own windows out of the picture
     ClickHighlightService        click rings         DialogService (IDialogService) every dialog / picker
     TrayIconService              notification-area icon (hide / restore / state badge)
-  Controls/                      LevelMeter (audio level under the time)
+  Controls/                      LevelMeter (audio level under the time), WordWrapText
   ViewModels/                    MainViewModel, SettingsViewModel, UpdateViewModel (CommunityToolkit.Mvvm)
   Views/                         MainWindow (toolbar), SettingsFlyout, ToastWindow, MessageDialog,
                                  UpdateWindow, RecordingFrameWindow, ClickRingWindow
   Region/                        on-screen picker: one overlay window PER MONITOR (see Gotchas)
   Shortcut/                      shortcut editor, GlobalHotKey, KeyGestureFormatter
   Theming/                       ThemeManager (light / dark / high contrast tokens, accent),
-                                 WindowBackdrop (Mica / Acrylic, corners), RenderModeHelper
+                                 WindowBackdrop (Mica / Acrylic, corners), RenderModeHelper,
+                                 DesktopPlacement (windows in desktop pixels), TextClarity
   Themes/                        Tokens.{Dark,Light,HighContrast}.xaml + Controls.xaml (all styles)
 ScreenRecorder.Engine/           capture, audio, encode, mux — no UI
   Encoder/                       ScreenEncoder (facade the app talks to), RecordingOptions,
@@ -228,14 +229,20 @@ NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
 
 ## Gotchas
 
-- **DPI virtualization.** The app is DPI-unaware, so `Screen` bounds, `GetWindowRect` and WPF
-  mouse coordinates are virtualized while **WGC items are physical pixels**. The engine maps
-  between the two (`MonitorInfo.VirtualToPhysical`, `DesktopPhysicalToVirtual`); any new
-  screen-derived rectangle entering the engine goes through that mapping.
-  `DWMWA_EXTENDED_FRAME_BOUNDS` is always physical.
-- **The region selector is one window per monitor**, never one spanning window: DWM scales a
-  DPI-unaware window by exactly one monitor's factor, so a spanning overlay only partly covers
-  a differently scaled monitor. A drag that crosses monitors is tracked by the session and
+- **DPI.** The app is per-monitor DPI aware (`app.manifest`) — without that, Windows stretches
+  its windows on a scaled display and all text is blurred. So there are two units: **desktop
+  coordinates are real pixels** (`Screen`, `GetWindowRect`, DWM frame bounds, WGC items, the
+  picker's result, the saved toolbar position), **WPF lays out in 1/96 inch**. Never set
+  `Window.Left` / `Top` (they are read in the scale of whichever monitor the window is on);
+  place windows with `DesktopPlacement`, which works in pixels. The engine still maps between
+  virtualized and physical coordinates (`MonitorInfo.VirtualToPhysical`,
+  `DesktopPhysicalToVirtual`): a no-op in the app, needed by hosts that are not DPI aware.
+- **Text rendering follows the scale** (`TextClarity`): fitted to the pixels at 100 %, the
+  font's own widths from 125 %. Do not set `TextOptions.TextFormattingMode` in views.
+- **Korean text that can wrap goes into `Controls.WordWrapText`**: WPF breaks Korean inside words.
+- **The region selector is one window per monitor**, never one spanning window: a window is
+  drawn in the scale of a single monitor, so a spanning overlay fits only one of two
+  differently scaled ones. A drag that crosses monitors is tracked by the session and
   recorded as a desktop rectangle (`RegionSelectionResult.DeviceName == null`).
 - **System backdrop (Mica / Acrylic).** DWM shows the material only for the *active* window;
   an inactive one gets a flat color. That is the intended Windows behavior — do not force the
