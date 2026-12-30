@@ -60,6 +60,29 @@ Unicode true
 !insertmacro MUI_LANGUAGE "Korean"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
+LangString Requires64Bit ${LANG_ENGLISH} "This application requires a 64-bit version of Windows."
+LangString Requires64Bit ${LANG_KOREAN} "이 프로그램을 실행하려면 64비트 Windows가 필요합니다."
+LangString Requires64Bit ${LANG_SIMPCHINESE} "此应用程序需要 64 位 Windows 系统。"
+
+LangString RemovingLegacyMSI ${LANG_ENGLISH} "Removing previous (MSI) installation..."
+LangString RemovingLegacyMSI ${LANG_KOREAN} "이전에 설치한 MSI 버전을 제거하는 중..."
+LangString RemovingLegacyMSI ${LANG_SIMPCHINESE} "正在卸载旧版本（MSI）…"
+
+LangString RemovingPrevious ${LANG_ENGLISH} "Removing previous version..."
+LangString RemovingPrevious ${LANG_KOREAN} "이전 버전을 제거하는 중..."
+LangString RemovingPrevious ${LANG_SIMPCHINESE} "正在卸载旧版本…"
+
+LangString un.ConfirmRemoval ${LANG_ENGLISH} "Uninstall ${PRODUCT_DISPLAY}?"
+LangString un.ConfirmRemoval ${LANG_KOREAN} "${PRODUCT_DISPLAY}를 제거하시겠습니까?"
+LangString un.ConfirmRemoval ${LANG_SIMPCHINESE} "确定要卸载 ${PRODUCT_DISPLAY} 吗？"
+
+!define UNINSTALL_LINK_EN "Uninstall"
+!define UNINSTALL_LINK_KO "제거"
+!define UNINSTALL_LINK_ZH "卸载"
+LangString UninstallLink ${LANG_ENGLISH} "${UNINSTALL_LINK_EN}"
+LangString UninstallLink ${LANG_KOREAN} "${UNINSTALL_LINK_KO}"
+LangString UninstallLink ${LANG_SIMPCHINESE} "${UNINSTALL_LINK_ZH}"
+
 !ifndef OUT_FILE_NAME
   !define OUT_FILE_NAME "ScreenRecorder_Setup"
 !endif
@@ -153,7 +176,7 @@ FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}
-    MessageBox MB_OK "This application requires a 64-bit version of Windows."
+    MessageBox MB_OK "$(Requires64Bit)"
     Quit
   ${EndIf}
   SetRegView 64
@@ -171,7 +194,7 @@ Function .onInit
   ; Remove the legacy MSI install so winget's correlation moves to the NSIS ARP entry (no duplicate).
   ReadRegStr $0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${LEGACY_MSI_PRODUCTCODE}" "UninstallString"
   ${If} $0 != ""
-    DetailPrint "Removing previous (MSI) installation..."
+    DetailPrint "$(RemovingLegacyMSI)"
     ExecWait 'msiexec /x ${LEGACY_MSI_PRODUCTCODE} /qn /norestart'
   ${EndIf}
 
@@ -190,7 +213,7 @@ Section "CoreComponents" SEC01
   ${EndIf}
 
   ${If} $NeedUninstall == 1
-    DetailPrint "Removing previous version..."
+    DetailPrint "$(RemovingPrevious)"
     ReadRegStr $0 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString"
     ExecWait '"$0" /S _?=$INSTDIR'
   ${EndIf}
@@ -213,7 +236,7 @@ Section "Dependencies" SEC02
 SectionEnd
 
 Section -AdditionalIcons
-  CreateShortCut "$SMPROGRAMS\${PRODUCT_DISPLAY}\Uninstall.lnk" "$INSTDIR\uninst.exe"
+  CreateShortCut "$SMPROGRAMS\${PRODUCT_DISPLAY}\$(UninstallLink).lnk" "$INSTDIR\uninst.exe"
 SectionEnd
 
 Section -Post
@@ -239,7 +262,7 @@ Function un.onInit
   SetRegView 64
   StrCpy $UpdateMode 0
   IfSilent +3 0
-  MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "Uninstall ${PRODUCT_DISPLAY}?" IDYES +2
+  MessageBox MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2 "$(un.ConfirmRemoval)" IDYES +2
   Abort
 FunctionEnd
 
@@ -255,7 +278,10 @@ Section Uninstall
   Delete "$INSTDIR\ScreenRecorder.dll"
   Delete "$INSTDIR\ScreenRecorder.Engine.dll"
 
-  Delete "$SMPROGRAMS\${PRODUCT_DISPLAY}\Uninstall.lnk"
+  ; Windows may use a different display language at uninstall time.
+  Delete "$SMPROGRAMS\${PRODUCT_DISPLAY}\${UNINSTALL_LINK_EN}.lnk"
+  Delete "$SMPROGRAMS\${PRODUCT_DISPLAY}\${UNINSTALL_LINK_KO}.lnk"
+  Delete "$SMPROGRAMS\${PRODUCT_DISPLAY}\${UNINSTALL_LINK_ZH}.lnk"
   Delete "$SMPROGRAMS\${PRODUCT_DISPLAY}\${PRODUCT_DISPLAY}.lnk"
   Delete "$DESKTOP\${PRODUCT_DISPLAY}.lnk"
   RMDir "$SMPROGRAMS\${PRODUCT_DISPLAY}"
