@@ -61,7 +61,7 @@ materials where available.
 - Frame rate (10 – 30 fps) and size (100 / 75 / 50 %) in the advanced settings.
 
 **App**
-- English and Korean.
+- English, Korean, and Simplified Chinese. To use Simplified Chinese regardless of your Windows display language, launch `ScreenRecorder.exe --lang zh-CN`.
 - Sharp at every display scale (125 %, 150 %, …), also with a different scale on each monitor.
 - Settings are a plain JSON file (`%APPDATA%\ScreenRecorder\settings.json`). Settings of earlier versions are imported automatically.
 - Portable build: unzip and run; settings stay in a `UserData` folder next to the program.

@@ -70,9 +70,9 @@ namespace ScreenRecorder.ViewModels
             Formats = AppSettings.RecordFormats.Select(ContainerFormat.FromFormat).Where(f => f != null).ToArray();
             AudioCodecs = new[]
             {
-                new OptionItem<AudioCodec>(AudioCodec.None, "No Audio"),
-                new OptionItem<AudioCodec>(AudioCodec.Aac, "AAC (Advanced Audio Coding)"),
-                new OptionItem<AudioCodec>(AudioCodec.Mp3, "MP3 (MPEG audio layer 3)"),
+                new OptionItem<AudioCodec>(AudioCodec.None, Properties.Resources.AudioCodecNone),
+                new OptionItem<AudioCodec>(AudioCodec.Aac, Properties.Resources.AudioCodecAac),
+                new OptionItem<AudioCodec>(AudioCodec.Mp3, Properties.Resources.AudioCodecMp3),
             };
             QualityModes = new[]
             {

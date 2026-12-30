@@ -483,4 +483,13 @@
   <data name="Close" xml:space="preserve">
     <value>닫기</value>
   </data>
+  <data name="AudioCodecNone" xml:space="preserve">
+    <value>오디오 없음</value>
+  </data>
+  <data name="AudioCodecAac" xml:space="preserve">
+    <value>AAC (고급 오디오 부호화)</value>
+  </data>
+  <data name="AudioCodecMp3" xml:space="preserve">
+    <value>MP3 (MPEG 오디오 레이어 3)</value>
+  </data>
 </root>
