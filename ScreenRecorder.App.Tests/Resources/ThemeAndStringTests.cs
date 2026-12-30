@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Media;
 using System.Xml.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ScreenRecorder.AppTests.Support;
@@ -108,6 +109,53 @@ namespace ScreenRecorder.AppTests.Resources
                     Assert.IsTrue(root.MergedDictionaries[2].Count > 5, $"control styles on {file}");
                 }
             });
+        }
+
+        /// <summary>
+        /// Windows does not always blur what is behind a flyout, so its tint alone has to keep the
+        /// text readable (WCAG AA, 4.5 : 1) whatever is there.
+        /// </summary>
+        [TestMethod]
+        [DataRow("Themes/Tokens.Dark.xaml")]
+        [DataRow("Themes/Tokens.Light.xaml")]
+        public void FlyoutText_IsReadable_WithoutTheBlur(string file)
+        {
+            StaRunner.Run(() =>
+            {
+                ResourceDictionary tokens = StaRunner.LoadDictionary(file);
+                Color ColorOf(string key) => ((SolidColorBrush)tokens[key]).Color;
+
+                foreach (Color behind in new[] { Colors.Black, Colors.White })
+                {
+                    Color surface = Over(ColorOf("AcrylicTintFillColorBrush"), behind);
+                    foreach (string text in new[] { "TextFillColorPrimaryBrush", "TextFillColorSecondaryBrush" })
+                    {
+                        double contrast = Contrast(Over(ColorOf(text), surface), surface);
+                        Assert.IsTrue(contrast >= 4.5, $"{text} over {behind}: {contrast:F1}");
+                    }
+                }
+            });
+        }
+
+        private static Color Over(Color top, Color bottom)
+        {
+            double alpha = top.A / 255.0;
+            byte Mix(byte a, byte b) => (byte)Math.Round(a * alpha + b * (1 - alpha));
+            return Color.FromRgb(Mix(top.R, bottom.R), Mix(top.G, bottom.G), Mix(top.B, bottom.B));
+        }
+
+        private static double Contrast(Color a, Color b)
+        {
+            static double Channel(byte value)
+            {
+                double v = value / 255.0;
+                return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+            }
+
+            static double Luminance(Color c) => 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+
+            double first = Luminance(a), second = Luminance(b);
+            return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
         }
 
         [TestMethod]

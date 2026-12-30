@@ -60,7 +60,8 @@ Toolbar rules that came out of use:
   (e.g. "코드를 정리합니다").
 - Tags are bare `X.Y.Z` (no `v`). Pushing a tag runs `.github/workflows/release.yml`: tests →
   installer + portable zip → update manifest signed → draft Release → published once every file
-  is uploaded → winget submission. `ci.yml` builds and tests every push / pull request.
+  is uploaded → winget submission. `ci.yml` builds and tests every push / pull request
+  and compiles the installer.
 - **Installed copies update themselves from the Releases** (see "Self-update" below), so a
   release is a promise to them: the installer keeps the name `ScreenRecorder_Setup_v<X.Y.Z>.exe`,
   the tag stays the bare version, and a release is never published half uploaded or unsigned.
@@ -252,6 +253,9 @@ NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
   window is resized, so `WindowBackdrop` sets it again after the first render
   (through "none": setting the same value is ignored). Windows need `WindowStyle="None"`
   (otherwise DWM also draws its own caption buttons) and a transparent composition background.
+- **Flyout tint.** The tint over acrylic (`AcrylicTintFillColorBrush`) has to keep text readable
+  by itself: Windows does not always blur what is behind the window, and nothing tells the app
+  (tested for the worst case, black or white right behind it).
 - **Software rendering.** With no display attached to the GPU, hardware-rendered WPF windows
   come up blank; `RenderModeHelper` detects that and switches to software rendering (the
   backdrop is then off and surfaces use solid colors).
