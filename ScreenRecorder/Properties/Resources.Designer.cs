@@ -1157,5 +1157,32 @@ namespace ScreenRecorder.Properties {
                 return ResourceManager.GetString("Close", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No Audio.
+        /// </summary>
+        public static string AudioCodecNone {
+            get {
+                return ResourceManager.GetString("AudioCodecNone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to AAC (Advanced Audio Coding).
+        /// </summary>
+        public static string AudioCodecAac {
+            get {
+                return ResourceManager.GetString("AudioCodecAac", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to MP3 (MPEG audio layer 3).
+        /// </summary>
+        public static string AudioCodecMp3 {
+            get {
+                return ResourceManager.GetString("AudioCodecMp3", resourceCulture);
+            }
+        }
     }
 }

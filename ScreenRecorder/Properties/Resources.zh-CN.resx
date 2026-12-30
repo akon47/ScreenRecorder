@@ -1,0 +1,436 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AdvancedSettings" xml:space="preserve">
+    <value>高级设置</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>浏览</value>
+  </data>
+  <data name="CaptureCancel" xml:space="preserve">
+    <value>取消选择</value>
+  </data>
+  <data name="CaptureCursor" xml:space="preserve">
+    <value>显示鼠标</value>
+  </data>
+  <data name="CaptureDisplay" xml:space="preserve">
+    <value>录制显示器</value>
+  </data>
+  <data name="CaptureRegion" xml:space="preserve">
+    <value>录制区域</value>
+  </data>
+  <data name="CaptureRegionByUserSelection" xml:space="preserve">
+    <value>手动选择录制区域</value>
+  </data>
+  <data name="CaptureWindow" xml:space="preserve">
+    <value>录制窗口</value>
+  </data>
+  <data name="DeleteShortcut" xml:space="preserve">
+    <value>删除快捷键</value>
+  </data>
+  <data name="DisplayNotFound" xml:space="preserve">
+    <value>找不到之前选择的显示器</value>
+  </data>
+  <data name="EncoderAudioBitrate" xml:space="preserve">
+    <value>音频码率</value>
+  </data>
+  <data name="EncoderAudioCodec" xml:space="preserve">
+    <value>音频编码</value>
+  </data>
+  <data name="EncoderBaseDirectory" xml:space="preserve">
+    <value>保存位置</value>
+  </data>
+  <data name="EncoderCaptureDisplay" xml:space="preserve">
+    <value>录制范围</value>
+  </data>
+  <data name="EncoderFileFormat" xml:space="preserve">
+    <value>文件格式</value>
+  </data>
+  <data name="EncoderFrameRate" xml:space="preserve">
+    <value>帧率</value>
+  </data>
+  <data name="EncoderSettings" xml:space="preserve">
+    <value>录屏设置</value>
+  </data>
+  <data name="EncoderStatusPauseMessage" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="EncoderStatusStartMessage" xml:space="preserve">
+    <value>录制中</value>
+  </data>
+  <data name="EncoderStatusStopMessage" xml:space="preserve">
+    <value>就绪</value>
+  </data>
+  <data name="EncoderVideoBitrate" xml:space="preserve">
+    <value>视频码率</value>
+  </data>
+  <data name="EncoderVideoCodec" xml:space="preserve">
+    <value>视频编码</value>
+  </data>
+  <data name="ExcludeAppFromCapture" xml:space="preserve">
+    <value>录制时隐藏本软件</value>
+  </data>
+  <data name="Exit" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="FailedToStartRecording" xml:space="preserve">
+    <value>无法开始录制</value>
+  </data>
+  <data name="HardwareEncoderNotFoundWarning" xml:space="preserve">
+    <value>未检测到硬件编码器，请改用软件编码。</value>
+  </data>
+  <data name="IncludeAppFromCapture" xml:space="preserve">
+    <value>将本软件录入画面</value>
+  </data>
+  <data name="NotSpecified" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="OpenEncodingFolderInFileExplorer" xml:space="preserve">
+    <value>打开录像文件夹</value>
+  </data>
+  <data name="OpenFolderInFileExplorer" xml:space="preserve">
+    <value>打开文件夹</value>
+  </data>
+  <data name="PauseRecording" xml:space="preserve">
+    <value>暂停录制</value>
+  </data>
+  <data name="PrimaryDisplay" xml:space="preserve">
+    <value>主显示器</value>
+  </data>
+  <data name="RecordingPathDoesNotExist" xml:space="preserve">
+    <value>录像保存目录不存在</value>
+  </data>
+  <data name="RecordMicrophone" xml:space="preserve">
+    <value>录制麦克风</value>
+  </data>
+  <data name="RegionSizeError" xml:space="preserve">
+    <value>录制区域的宽和高均不能小于 100 像素。</value>
+  </data>
+  <data name="SetsTheRecordingPath" xml:space="preserve">
+    <value>选择录像保存位置</value>
+  </data>
+  <data name="ShortcutSettings" xml:space="preserve">
+    <value>快捷键设置</value>
+  </data>
+  <data name="StartRecording" xml:space="preserve">
+    <value>开始录制</value>
+  </data>
+  <data name="StopRecording" xml:space="preserve">
+    <value>停止录制</value>
+  </data>
+  <data name="TheRecordingPathIsNotSet" xml:space="preserve">
+    <value>请先选择录像保存位置。</value>
+  </data>
+  <data name="Minimize" xml:space="preserve">
+    <value>最小化到系统托盘</value>
+  </data>
+  <data name="EncoderRateControl" xml:space="preserve">
+    <value>码率控制</value>
+  </data>
+  <data name="QualityModeBitrate" xml:space="preserve">
+    <value>按码率录制</value>
+  </data>
+  <data name="QualityModeHigh" xml:space="preserve">
+    <value>恒定画质 · 高</value>
+  </data>
+  <data name="QualityModeMedium" xml:space="preserve">
+    <value>恒定画质 · 中</value>
+  </data>
+  <data name="QualityModeLow" xml:space="preserve">
+    <value>恒定画质 · 低</value>
+  </data>
+  <data name="RecordDelay" xml:space="preserve">
+    <value>开始倒计时</value>
+  </data>
+  <data name="FrameRateAuto" xml:space="preserve">
+    <value>自动（仅录制变化帧）</value>
+  </data>
+  <data name="FrameRateAutoToolTip" xml:space="preserve">
+    <value>自动模式只记录发生变化的画面，静止时几乎不占空间。如果其他软件需要恒定帧率，请选择固定帧率。</value>
+  </data>
+  <data name="RecordDelayNone" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="SecondsFormat" xml:space="preserve">
+    <value>{0} 秒</value>
+  </data>
+  <data name="RecordSystemAudio" xml:space="preserve">
+    <value>系统声音</value>
+  </data>
+  <data name="AudioOutputDevice" xml:space="preserve">
+    <value>播放设备</value>
+  </data>
+  <data name="AudioInputDevice" xml:space="preserve">
+    <value>麦克风设备</value>
+  </data>
+  <data name="DefaultDevice" xml:space="preserve">
+    <value>系统默认</value>
+  </data>
+  <data name="AudioOnly" xml:space="preserve">
+    <value>仅录音</value>
+  </data>
+  <data name="ShowRecordingFrame" xml:space="preserve">
+    <value>区域边框</value>
+  </data>
+  <data name="ShowRecordingFrameToolTip" xml:space="preserve">
+    <value>为正在录制的区域或窗口显示边框。边框不会出现在录像中。</value>
+  </data>
+  <data name="RecordingStoppedTargetClosed" xml:space="preserve">
+    <value>录制窗口已关闭。录制已停止，视频已保存。</value>
+  </data>
+  <data name="RecordingStoppedWriteFailed" xml:space="preserve">
+    <value>无法写入文件，录制已停止。请检查磁盘剩余空间和保存位置。</value>
+  </data>
+  <data name="RecordingStoppedCaptureFailed" xml:space="preserve">
+    <value>屏幕捕获失败，录制已停止。已录制的内容已保存。</value>
+  </data>
+  <data name="RecordingStoppedLowDiskSpace" xml:space="preserve">
+    <value>磁盘空间不足，录制已停止。已录制的内容已保存。</value>
+  </data>
+  <data name="RecordingSaved" xml:space="preserve">
+    <value>已保存</value>
+  </data>
+  <data name="AudioOnlyNeedsSource" xml:space="preserve">
+    <value>仅录音时，请开启系统声音或麦克风，并选择音频编码。</value>
+  </data>
+  <data name="EncoderStatusCountdownMessage" xml:space="preserve">
+    <value>即将开始</value>
+  </data>
+  <data name="OK" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="AlreadyRunning" xml:space="preserve">
+    <value>录屏软件已在运行。</value>
+  </data>
+  <data name="ResumeRecording" xml:space="preserve">
+    <value>继续录制</value>
+  </data>
+  <data name="SelectRegionAndRecord" xml:space="preserve">
+    <value>选区录制</value>
+  </data>
+  <data name="RecordingInfoToolTip" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="DroppedFramesFormat" xml:space="preserve">
+    <value>丢帧 {0}</value>
+  </data>
+  <data name="HighlightCaptureWindowHint" xml:space="preserve">
+    <value>单击要录制的窗口</value>
+  </data>
+  <data name="HighlightCaptureRegionHint" xml:space="preserve">
+    <value>拖动鼠标框选录制区域</value>
+  </data>
+  <data name="HighlightCaptureDisplayHint" xml:space="preserve">
+    <value>单击要录制的显示器</value>
+  </data>
+  <data name="SelectRegionAndRecordGif" xml:space="preserve">
+    <value>选区录制 GIF</value>
+  </data>
+  <data name="GifSettings" xml:space="preserve">
+    <value>GIF 帧率与尺寸</value>
+  </data>
+  <data name="GifFrameRateToolTip" xml:space="preserve">
+    <value>设置 GIF 的最高帧率。只保存有变化的画面，较高的帧率可使动作更流畅。</value>
+  </data>
+  <data name="GifScaleToolTip" xml:space="preserve">
+    <value>按所选区域的大小缩放 GIF。缩小尺寸可明显减小文件体积。</value>
+  </data>
+  <data name="ShortcutInUse" xml:space="preserve">
+    <value>这组快捷键已被其他程序占用。</value>
+  </data>
+  <data name="ShortcutSettingsHint" xml:space="preserve">
+    <value>单击输入框，再按下要使用的组合键。切换到其他软件后，快捷键仍然有效。</value>
+  </data>
+  <data name="SoftwareEncoder" xml:space="preserve">
+    <value>软件编码（CPU）</value>
+  </data>
+  <data name="AllDisplays" xml:space="preserve">
+    <value>所有显示器</value>
+  </data>
+  <data name="HighlightClicks" xml:space="preserve">
+    <value>点击高亮</value>
+  </data>
+  <data name="HighlightClicksToolTip" xml:space="preserve">
+    <value>录制显示器或区域时，在鼠标点击处显示光圈，方便观看者跟随操作。</value>
+  </data>
+  <data name="MicrophoneIsOn" xml:space="preserve">
+    <value>麦克风已开启，会同时录制你的声音</value>
+  </data>
+  <data name="MicrophoneIsOff" xml:space="preserve">
+    <value>麦克风已关闭</value>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>声音</value>
+  </data>
+  <data name="PictureOptions" xml:space="preserve">
+    <value>画面</value>
+  </data>
+  <data name="TrayHint" xml:space="preserve">
+    <value>录屏软件仍在后台运行。单击托盘图标即可恢复工具栏，快捷键仍然有效。</value>
+  </data>
+  <data name="ShowToolbar" xml:space="preserve">
+    <value>显示录屏工具栏</value>
+  </data>
+  <data name="RecordWindow" xml:space="preserve">
+    <value>录制指定窗口</value>
+  </data>
+  <data name="NoWindowsToRecord" xml:space="preserve">
+    <value>没有可录制的窗口</value>
+  </data>
+  <data name="WindowNotAvailable" xml:space="preserve">
+    <value>该窗口已关闭或最小化，当前无法录制。</value>
+  </data>
+  <data name="EncoderStatusArmedMessage" xml:space="preserve">
+    <value>已选定</value>
+  </data>
+  <data name="CancelSelection" xml:space="preserve">
+    <value>取消选择</value>
+  </data>
+  <data name="SelectionOptions" xml:space="preserve">
+    <value>选区</value>
+  </data>
+  <data name="RecordOnSelection" xml:space="preserve">
+    <value>选好后立即录制</value>
+  </data>
+  <data name="RecordOnSelectionToolTip" xml:space="preserve">
+    <value>选择区域、窗口或显示器后立即开始录制。关闭后可以先选好范围，准备好后再按录制按钮或同一快捷键开始。</value>
+  </data>
+  <data name="UpdateCheckMenu" xml:space="preserve">
+    <value>检查更新…</value>
+  </data>
+  <data name="UpdateToVersionFormat" xml:space="preserve">
+    <value>更新至 {0}</value>
+  </data>
+  <data name="UpdateAvailableFormat" xml:space="preserve">
+    <value>发现新版本 {0}</value>
+  </data>
+  <data name="UpdateNow" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="UpdateClickToUpdate" xml:space="preserve">
+    <value>单击更新</value>
+  </data>
+  <data name="UpdateChecking" xml:space="preserve">
+    <value>正在检查更新…</value>
+  </data>
+  <data name="UpdateUpToDateFormat" xml:space="preserve">
+    <value>当前已是最新版本（{0}）。</value>
+  </data>
+  <data name="UpdateDownloadingFormat" xml:space="preserve">
+    <value>正在下载版本 {0}…</value>
+  </data>
+  <data name="UpdateStarting" xml:space="preserve">
+    <value>正在启动安装程序…</value>
+  </data>
+  <data name="UpdateCheckFailed" xml:space="preserve">
+    <value>无法检查更新，请检查网络连接后重试。</value>
+  </data>
+  <data name="UpdateDownloadFailed" xml:space="preserve">
+    <value>更新下载失败，请稍后重试。</value>
+  </data>
+  <data name="UpdateNotVerified" xml:space="preserve">
+    <value>更新文件未通过验证，已取消安装。</value>
+  </data>
+  <data name="UpdateBusyRecording" xml:space="preserve">
+    <value>请先结束录制，再进行更新。</value>
+  </data>
+  <data name="UpdateRetry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="UpdatePortableHint" xml:space="preserve">
+    <value>当前为便携版，请前往下载页面获取新版本。</value>
+  </data>
+  <data name="UpdateOpenDownloadPage" xml:space="preserve">
+    <value>打开下载页面</value>
+  </data>
+  <data name="UpdateReleaseNotes" xml:space="preserve">
+    <value>更新内容</value>
+  </data>
+  <data name="UpdateInstallHint" xml:space="preserve">
+    <value>软件将自动退出、安装更新并重新打开。</value>
+  </data>
+  <data name="UpdatedToFormat" xml:space="preserve">
+    <value>已更新至版本 {0}</value>
+  </data>
+  <data name="UpdateOptions" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="CheckForUpdatesAutomatically" xml:space="preserve">
+    <value>自动检查更新</value>
+  </data>
+  <data name="CheckForUpdatesToolTip" xml:space="preserve">
+    <value>启动时及之后每隔几小时检查一次新版本，安装前会征求你的同意。</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="AudioCodecNone" xml:space="preserve">
+    <value>不录声音</value>
+  </data>
+  <data name="AudioCodecAac" xml:space="preserve">
+    <value>AAC（高级音频编码）</value>
+  </data>
+  <data name="AudioCodecMp3" xml:space="preserve">
+    <value>MP3（MPEG 音频层 3）</value>
+  </data>
+</root>

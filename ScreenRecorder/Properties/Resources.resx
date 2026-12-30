@@ -483,4 +483,13 @@
   <data name="Close" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="AudioCodecNone" xml:space="preserve">
+    <value>No Audio</value>
+  </data>
+  <data name="AudioCodecAac" xml:space="preserve">
+    <value>AAC (Advanced Audio Coding)</value>
+  </data>
+  <data name="AudioCodecMp3" xml:space="preserve">
+    <value>MP3 (MPEG audio layer 3)</value>
+  </data>
 </root>

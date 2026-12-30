@@ -170,7 +170,7 @@ namespace ScreenRecorder.AppTests.Resources
         }
 
         private static Dictionary<string, string> English => ReadStrings("Resources.resx");
-        private static Dictionary<string, string> Korean => ReadStrings("Resources.ko-KR.resx");
+        private static Dictionary<string, string> Translation(string culture) => ReadStrings($"Resources.{culture}.resx");
 
         private static IEnumerable<string> AppFiles(string pattern)
         {
@@ -180,19 +180,21 @@ namespace ScreenRecorder.AppTests.Resources
         }
 
         [TestMethod]
-        public void EnglishAndKorean_HaveTheSameStrings()
+        [DataRow("ko-KR")]
+        [DataRow("zh-CN")]
+        public void Translation_HasTheSameKeysAsEnglish(string culture)
         {
             Dictionary<string, string> english = English;
-            Dictionary<string, string> korean = Korean;
+            Dictionary<string, string> translated = Translation(culture);
 
-            Assert.AreEqual(string.Empty, string.Join(", ", english.Keys.Except(korean.Keys).OrderBy(k => k)), "missing in Korean");
-            Assert.AreEqual(string.Empty, string.Join(", ", korean.Keys.Except(english.Keys).OrderBy(k => k)), "missing in English");
+            Assert.AreEqual(string.Empty, string.Join(", ", english.Keys.Except(translated.Keys).OrderBy(k => k)), $"missing in {culture}");
+            Assert.AreEqual(string.Empty, string.Join(", ", translated.Keys.Except(english.Keys).OrderBy(k => k)), "missing in English");
         }
 
         [TestMethod]
         public void NoString_IsEmpty()
         {
-            foreach (var (language, strings) in new[] { ("en", English), ("ko", Korean) })
+            foreach (var (language, strings) in new[] { ("en", English), ("ko-KR", Translation("ko-KR")), ("zh-CN", Translation("zh-CN")) })
             {
                 string empty = string.Join(", ", strings.Where(pair => string.IsNullOrWhiteSpace(pair.Value)).Select(pair => pair.Key));
                 Assert.AreEqual(string.Empty, empty, $"empty strings ({language})");
@@ -200,14 +202,16 @@ namespace ScreenRecorder.AppTests.Resources
         }
 
         [TestMethod]
-        public void FormatPlaceholders_MatchBetweenLanguages()
+        [DataRow("ko-KR")]
+        [DataRow("zh-CN")]
+        public void FormatPlaceholders_MatchBetweenLanguages(string culture)
         {
-            Dictionary<string, string> korean = Korean;
+            Dictionary<string, string> strings = Translation(culture);
 
             foreach (KeyValuePair<string, string> pair in English)
             {
-                if (!korean.TryGetValue(pair.Key, out string translated))
-                    continue; // reported by EnglishAndKorean_HaveTheSameStrings
+                if (!strings.TryGetValue(pair.Key, out string translated))
+                    continue; // reported by Translation_HasTheSameKeysAsEnglish
 
                 string[] expected = Placeholder.Matches(pair.Value).Select(m => m.Groups[1].Value).Distinct().OrderBy(v => v).ToArray();
                 string[] actual = Placeholder.Matches(translated).Select(m => m.Groups[1].Value).Distinct().OrderBy(v => v).ToArray();
@@ -255,13 +259,16 @@ namespace ScreenRecorder.AppTests.Resources
         }
 
         [TestMethod]
-        public void KoreanStrings_AreActuallyLoadedAtRunTime()
+        [DataRow("ko-KR")]
+        [DataRow("zh-CN")]
+        public void LocalizedStrings_AreActuallyLoadedAtRunTime(string culture)
         {
-            var korean = new System.Globalization.CultureInfo("ko-KR");
-
-            string value = ScreenRecorder.Properties.Resources.ResourceManager.GetString("EncoderSettings", korean);
-
-            Assert.AreEqual(Korean["EncoderSettings"], value, "the ko-KR satellite assembly must sit next to the app");
+            var locale = new System.Globalization.CultureInfo(culture);
+            foreach (var pair in Translation(culture))
+            {
+                string value = ScreenRecorder.Properties.Resources.ResourceManager.GetString(pair.Key, locale);
+                Assert.AreEqual(pair.Value, value, $"Failed to load '{pair.Key}' for {culture}");
+            }
         }
     }
 }
