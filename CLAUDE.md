@@ -13,7 +13,7 @@ or the rules below change.
 `github.com/akon47/ScreenRecorder`. Published on **winget as `kimhwan.ScreenRecorder`** — this
 exact PackageIdentifier is **fixed**. **Do NOT change the publisher prefix**: a different prefix
 is a different winget package, and existing users would be orphaned with no upgrade path.
-Localized **English + Korean**.
+Localized **English + Korean + Simplified Chinese**.
 
 Its identity is the **compact toolbar** (240×72, one status card + record / stop / time,
 window buttons and a settings gear) with a settings flyout underneath. Keep that layout and
@@ -75,7 +75,7 @@ Toolbar rules that came out of use:
   (see `Externals\ffmpeg\README.md`). The Engine project copies them next to every executable.
   The binding (FFmpeg.AutoGen 8.1.0) pins the FFmpeg major version.
 - App: `dotnet run --project ScreenRecorder\ScreenRecorder.csproj`
-  (`--lang en|ko-KR`, `--theme light|dark` override the system settings).
+  (`--lang en|ko-KR|zh-CN`, `--theme light|dark` override the system settings).
 - Tests: `dotnet test ScreenRecorder.Tests\ScreenRecorder.Tests.csproj` (engine) and
   `dotnet test ScreenRecorder.App.Tests\ScreenRecorder.App.Tests.csproj` (app).
   Engine test categories: none = pure logic; `Integration` = real FFmpeg encodes into a temp
@@ -239,6 +239,8 @@ NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
   `DesktopPhysicalToVirtual`): a no-op in the app, needed by hosts that are not DPI aware.
 - **Text rendering follows the scale** (`TextClarity`): fitted to the pixels at 100 %, the
   font's own widths from 125 %. Do not set `TextOptions.TextFormattingMode` in views.
+- **Fonts follow the language** (`UiFonts`): Malgun Gothic lacks the simplified Chinese
+  characters, so Chinese puts its own font first. A new language needs a look at that list.
 - **Korean text that can wrap goes into `Controls.WordWrapText`**: WPF breaks Korean inside words.
 - **The region selector is one window per monitor**, never one spanning window: a window is
   drawn in the scale of a single monitor, so a spanning overlay fits only one of two
@@ -340,8 +342,8 @@ waits for the app, shows only its progress page, and starts the app again.
 
 - Match the surrounding file. Comments say *why* (a constraint, a trap, a measured fact), in
   English, and never describe history or other projects.
-- User-visible text lives in `Properties\Resources.resx` + `Resources.ko-KR.resx` (+ the
-  Designer file); tests check that both languages have the same keys and placeholders.
+- User-visible text lives in `Properties\Resources.resx` + `Resources.ko-KR.resx` +
+  `Resources.zh-CN.resx` (+ the Designer file); tests check that all languages have the same keys and placeholders.
 - Colors and brushes are theme tokens (`DynamicResource`), never literals in views; the three
   token dictionaries must define the same keys (tested).
 - Two READMEs, `README.md` (EN) and `README-ko.md` (KO): keep them in sync.
