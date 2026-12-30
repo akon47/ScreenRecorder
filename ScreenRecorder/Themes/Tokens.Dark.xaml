@@ -48,8 +48,8 @@
     <SolidColorBrush x:Key="SolidBackgroundFillColorSecondaryBrush" Color="#FF1C1C1C" po:Freeze="True" />
     <SolidColorBrush x:Key="SolidBackgroundFillColorTertiaryBrush" Color="#FF282828" po:Freeze="True" />
     <SolidColorBrush x:Key="AcrylicBackgroundFillColorDefaultBrush" Color="#FF2C2C2C" po:Freeze="True" />
-    <!--  Tint laid over the system acrylic material of flyouts.  -->
-    <SolidColorBrush x:Key="AcrylicTintFillColorBrush" Color="#402C2C2C" po:Freeze="True" />
+    <!--  Tint laid over the system acrylic material of flyouts. Strong enough to read text on without the blur.  -->
+    <SolidColorBrush x:Key="AcrylicTintFillColorBrush" Color="#D92C2C2C" po:Freeze="True" />
     <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#0DFFFFFF" po:Freeze="True" />
     <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="#08FFFFFF" po:Freeze="True" />
     <SolidColorBrush x:Key="LayerFillColorDefaultBrush" Color="#4C3A3A3A" po:Freeze="True" />
