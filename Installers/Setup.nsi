@@ -1,5 +1,5 @@
 ﻿; Screen Recorder NSIS installer.
-; Modern Unicode installer (EN + KO), self-contained .NET 10 + bundled FFmpeg.
+; Modern Unicode installer (EN + KO + zh-CN), self-contained .NET 10 + bundled FFmpeg.
 ; Replaces the legacy Visual Studio Deployment (.vdproj) MSI.
 ;
 ; The AUTO_INSTALL / AUTO_UNINSTALL blocks are regenerated from publish\x64 by
@@ -58,6 +58,7 @@ Unicode true
 ; English first = default language for winget/silent installs.
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Korean"
+!insertmacro MUI_LANGUAGE "SimpChinese"
 
 !ifndef OUT_FILE_NAME
   !define OUT_FILE_NAME "ScreenRecorder_Setup"

@@ -19,11 +19,16 @@ namespace ScreenRecorder
         private Mutex _singleInstance;
         private ServiceProvider _services;
 
+        public App()
+        {
+            // Before the styles of App.xaml are loaded: the fonts depend on the language.
+            ApplyLanguageOverride(Environment.GetCommandLineArgs());
+        }
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
 
-            ApplyLanguageOverride(e.Args);
             ApplyThemeOverride(e.Args);
 
             TextClarity.Register();

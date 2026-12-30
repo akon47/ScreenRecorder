@@ -31,8 +31,9 @@
 
     <!--  region Typography & metrics  -->
 
-    <FontFamily x:Key="AppFontFamily">Segoe UI Variable Text, Segoe UI, Malgun Gothic</FontFamily>
-    <FontFamily x:Key="AppDisplayFontFamily">Segoe UI Variable Display, Segoe UI, Malgun Gothic</FontFamily>
+    <!--  They depend on the language of the app: see UiFonts.  -->
+    <x:Static x:Key="AppFontFamily" Member="theming:UiFonts.Text" />
+    <x:Static x:Key="AppDisplayFontFamily" Member="theming:UiFonts.Display" />
     <FontFamily x:Key="IconFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <sys:Double x:Key="BodyFontSize">12</sys:Double>
