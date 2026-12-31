@@ -47,6 +47,14 @@ namespace ScreenRecorder.AppTests.Support
             failure?.Throw();
         }
 
+        /// <summary>Lets the dispatcher of the current thread work off everything that is queued.</summary>
+        public static void PumpUntilIdle()
+        {
+            var frame = new DispatcherFrame();
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
+            Dispatcher.PushFrame(frame);
+        }
+
         /// <summary>
         /// The <c>pack://</c> URI scheme is registered by WPF's application start-up code;
         /// outside an application it has to be triggered once by touching that type.

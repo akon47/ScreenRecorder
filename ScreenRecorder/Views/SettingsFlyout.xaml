@@ -252,7 +252,7 @@
                         ItemsSource="{Binding AudioOutputDevices}"
                         DisplayMemberPath="Name"
                         SelectedValuePath="Id"
-                        SelectedValue="{Binding Settings.SystemAudioDevice, Mode=TwoWay}"
+                        SelectedValue="{Binding SelectedSystemAudioDevice, Mode=TwoWay}"
                         IsEnabled="{Binding Settings.RecordSystemAudio}"
                         />
                 </Grid>
@@ -268,7 +268,7 @@
                         ItemsSource="{Binding AudioInputDevices}"
                         DisplayMemberPath="Name"
                         SelectedValuePath="Id"
-                        SelectedValue="{Binding Settings.MicrophoneDevice, Mode=TwoWay}"
+                        SelectedValue="{Binding SelectedMicrophoneDevice, Mode=TwoWay}"
                         IsEnabled="{Binding Settings.RecordMicrophone}"
                         />
                 </Grid>
@@ -467,40 +467,50 @@
                     BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                     BorderThickness="0,1,0,0"
                     >
-                    <ToggleButton
-                        Width="NaN"
-                        Height="26"
-                        Margin="-6,0,0,-4"
-                        Padding="6,0,8,0"
-                        HorizontalAlignment="Left"
-                        FontFamily="{StaticResource AppFontFamily}"
-                        FontSize="{StaticResource BodyFontSize}"
-                        IsChecked="{Binding Settings.AdvancedSettings, Mode=TwoWay}"
-                        >
-                        <ToggleButton.Style>
-                            <Style TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource IconButtonStyle}" />
-                        </ToggleButton.Style>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock
-                                FontFamily="{StaticResource IconFontFamily}"
-                                FontSize="10"
-                                Margin="0,1,7,0"
-                                VerticalAlignment="Center"
-                                >
-                                <TextBlock.Style>
-                                    <Style TargetType="{x:Type TextBlock}">
-                                        <Setter Property="Text" Value="{StaticResource Glyph.ChevronDown}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Settings.AdvancedSettings}" Value="True">
-                                                <Setter Property="Text" Value="{StaticResource Glyph.ChevronUp}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <TextBlock VerticalAlignment="Center" Text="{x:Static properties:Resources.AdvancedSettings}" />
-                        </StackPanel>
-                    </ToggleButton>
+                    <StackPanel>
+                        <ToggleButton
+                            Width="NaN"
+                            Height="26"
+                            Margin="-6,0,0,-4"
+                            Padding="6,0,8,0"
+                            HorizontalAlignment="Left"
+                            FontFamily="{StaticResource AppFontFamily}"
+                            FontSize="{StaticResource BodyFontSize}"
+                            IsChecked="{Binding Settings.AdvancedSettings, Mode=TwoWay}"
+                            ToolTip="{x:Static properties:Resources.AdvancedSettingsHint}"
+                            >
+                            <ToggleButton.Style>
+                                <Style TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource IconButtonStyle}" />
+                            </ToggleButton.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock
+                                    FontFamily="{StaticResource IconFontFamily}"
+                                    FontSize="10"
+                                    Margin="0,1,7,0"
+                                    VerticalAlignment="Center"
+                                    >
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="Text" Value="{StaticResource Glyph.ChevronDown}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Settings.AdvancedSettings}" Value="True">
+                                                    <Setter Property="Text" Value="{StaticResource Glyph.ChevronUp}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock VerticalAlignment="Center" Text="{x:Static properties:Resources.AdvancedSettings}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <!--  Closing the section also stops its values from being used: say so right where it is closed.  -->
+                        <controls:WordWrapText
+                            Margin="0,6,0,0"
+                            Text="{x:Static properties:Resources.AdvancedSettingsHint}"
+                            TextStyle="{StaticResource CaptionTextBlockStyle}"
+                            Visibility="{Binding Settings.AdvancedSettings, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            />
+                    </StackPanel>
                 </Border>
             </StackPanel>
 

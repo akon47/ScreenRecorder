@@ -12,6 +12,8 @@ namespace ScreenRecorder.Views
     {
         private readonly UpdateViewModel _viewModel;
 
+        internal UpdateViewModel ViewModel => _viewModel;
+
         public UpdateWindow(UpdateViewModel viewModel)
         {
             _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));

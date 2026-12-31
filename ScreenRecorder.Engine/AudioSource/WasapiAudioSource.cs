@@ -58,6 +58,7 @@ namespace ScreenRecorder.AudioSource
             public readonly AudioRateServo Servo = new AudioRateServo(OutRate, TargetFillFrames);
             private AudioResampler _resampler;
             private float[] _out = Array.Empty<float>();
+            private float[] _stereo = Array.Empty<float>();
             private long _writtenFrames;
             private int _idleTicks;
 
@@ -74,10 +75,26 @@ namespace ScreenRecorder.AudioSource
                 if (rate <= 0 || channels <= 0 || frames <= 0)
                     return;
 
+                // Channel counts without a speaker layout (9, 18, 32: audio interfaces) cannot be
+                // mixed down by the resampler.
+                if (!AudioResampler.HasLayout(channels))
+                {
+                    if (_stereo.Length < frames * 2)
+                        _stereo = new float[frames * 2];
+
+                    FoldToStereo(interleaved, _stereo, frames, channels);
+                    interleaved = _stereo;
+                    channels = 2;
+                }
+
                 // The device (and with it the format) can change mid-recording.
                 if (_resampler == null || _resampler.InRate != rate || _resampler.InChannels != channels)
                 {
-                    _resampler?.Dispose();
+                    // Forget the old one first: should creating the new one fail, a disposed
+                    // resampler must not be used for the next block.
+                    AudioResampler old = _resampler;
+                    _resampler = null;
+                    old?.Dispose();
                     _resampler = new AudioResampler(
                         SampleFormat.FLT, rate, channels,
                         AVSampleFormat.AV_SAMPLE_FMT_FLT, OutRate, OutChannels,
@@ -128,6 +145,26 @@ namespace ScreenRecorder.AudioSource
                 Capture.Dispose();   // joins the capture thread → OnData cannot run afterwards
                 _resampler?.Dispose();
                 _resampler = null;
+            }
+        }
+
+        /// <summary>Adds up the odd channels on the left and the even ones on the right: no input stays silent.</summary>
+        internal static void FoldToStereo(float[] source, float[] target, int frames, int channels)
+        {
+            for (int f = 0; f < frames; f++)
+            {
+                float left = 0, right = 0;
+                int offset = f * channels;
+                for (int c = 0; c < channels; c++)
+                {
+                    if ((c & 1) == 0)
+                        left += source[offset + c];
+                    else
+                        right += source[offset + c];
+                }
+
+                target[f * 2] = left;
+                target[f * 2 + 1] = right;
             }
         }
 
@@ -224,9 +261,6 @@ namespace ScreenRecorder.AudioSource
             if (_ownsPauseClock)
                 _pauseClock.Start(t0);
 
-            _loopback?.Capture.Start();
-            _mic?.Capture.Start();
-
             _cts = new CancellationTokenSource();
             _pushThread = new Thread(PushLoop)
             {
@@ -235,6 +269,13 @@ namespace ScreenRecorder.AudioSource
                 Priority = ThreadPriority.AboveNormal,
             };
             _pushThread.Start();
+
+            // Only now: opening a device takes tens to hundreds of milliseconds each. Were the
+            // sound taken only after both are open, the thread would hurry through the time
+            // that passed - using up in an instant what the first device delivered meanwhile,
+            // which leaves a hole right after the sound began.
+            _loopback?.Capture.Start();
+            _mic?.Capture.Start();
         }
 
         private readonly AudioPeakMeter _peakMeter = new AudioPeakMeter();

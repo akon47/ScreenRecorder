@@ -34,7 +34,7 @@ materials where available.
 - **Pick first, start later**: turn off *Record right away* in the settings and a picked area, window or display only waits, outlined on screen, so you can set the scene. Start it with the record button or the same shortcut again (pick → start → stop); the stop button lets it go.
 - **Microphone**: the microphone button on the toolbar turns recording your voice on or off. While recording, the thin bar under the time shows the level of the sound going into the file.
 - **Out of the way**: the minimize button hides the toolbar into the notification area (tray). The shortcuts keep working there, so `Alt`+`Shift`+`R` records straight away; click the tray icon — or start the app again — to bring the toolbar back. The icon shows a red dot while recording.
-- **Settings**: the gear button. Open *Advanced Settings* for codecs, bitrate, frame rate, audio devices and GIF options.
+- **Settings**: the gear button. Open *Advanced Settings* for codecs, bitrate, frame rate, audio devices and GIF options. They apply only while that section is open.
 - **Shortcuts**: the keyboard button in the settings (or the right-click menu) lets you assign global shortcuts for start, pause, stop, area recording and GIF recording.
 
 ## 🎨 Features
@@ -48,7 +48,7 @@ materials where available.
 - Optional border around the area being recorded, and a start countdown (3 / 5 / 10 s).
 
 **Video**
-- MP4, MKV, MOV, MPEG-TS or AVI; H.264, H.265 (HEVC) or AV1.
+- MP4, MKV, MOV, MPEG-TS or AVI; H.264, H.265 (HEVC) or AV1 (AVI holds H.264 only).
 - Hardware encoding with **NVIDIA NVENC**, **Intel Quick Sync** and **AMD AMF**; every hardware encoder that works on your PC is offered, with an automatic software fallback.
 - **Automatic frame rate** (default): only frames that actually changed are recorded, at up to the display's rate. A still screen costs almost nothing; motion stays smooth. Fixed rates (15 – 144 fps, constant frame rate) are available in the advanced settings.
 - Bitrate or constant-quality rate control. The bitrate is a ceiling: a still or simple picture takes far less.

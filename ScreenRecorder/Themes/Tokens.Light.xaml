@@ -57,6 +57,8 @@
     <SolidColorBrush x:Key="SystemFillColorSuccessBrush" Color="#FF0F7B0F" po:Freeze="True" />
 
     <!--  App specific: the recording red  -->
+    <SolidColorBrush x:Key="HighlightStrokeColorBrush" Color="#00000000" po:Freeze="True" />
+    <SolidColorBrush x:Key="MeterTrackColorBrush" Color="#0F000000" po:Freeze="True" />
     <SolidColorBrush x:Key="RecordFillColorDefaultBrush" Color="#FFD13438" po:Freeze="True" />
     <SolidColorBrush x:Key="RecordFillColorHoverBrush" Color="#FFE04A4E" po:Freeze="True" />
     <SolidColorBrush x:Key="RecordFillColorPressedBrush" Color="#FFB72A2E" po:Freeze="True" />

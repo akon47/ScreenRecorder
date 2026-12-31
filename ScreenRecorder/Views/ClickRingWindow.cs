@@ -22,7 +22,10 @@ namespace ScreenRecorder.Views
         private static readonly Brush RightBrush = Frozen(Color.FromRgb(0x4C, 0xC2, 0xFF));  // blue
 
         private readonly Ellipse _ring;
-        private readonly ScaleTransform _scale = new ScaleTransform(0.3, 0.3, Size / 2, Size / 2);
+        private const double RingSize = Size - 8;
+
+        // Around the middle of the ring itself, which is smaller than the window.
+        private readonly ScaleTransform _scale = new ScaleTransform(0.3, 0.3, RingSize / 2, RingSize / 2);
 
         public ClickRingWindow()
         {
@@ -41,8 +44,8 @@ namespace ScreenRecorder.Views
 
             _ring = new Ellipse
             {
-                Width = Size - 8,
-                Height = Size - 8,
+                Width = RingSize,
+                Height = RingSize,
                 StrokeThickness = 4,
                 Opacity = 0,
                 RenderTransform = _scale,
@@ -70,6 +73,13 @@ namespace ScreenRecorder.Views
                 | NativeMethods.WS_EX_TRANSPARENT | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW));
         }
 
+        /// <summary>Above every other topmost window (menus, tooltips): being topmost only keeps it above ordinary ones.</summary>
+        private void BringToTop()
+        {
+            NativeMethods.SetWindowPos(new WindowInteropHelper(this).Handle, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0,
+                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+        }
+
         /// <summary>Plays the ring centered on <paramref name="center"/> (desktop pixels).</summary>
         public void Play(Point center, bool rightButton)
         {
@@ -82,8 +92,12 @@ namespace ScreenRecorder.Views
             if (!IsVisible)
                 Show();
 
+            BringToTop();
             var grow = new DoubleAnimation(0.3, 1.0, AnimationDuration) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
             var fade = new DoubleAnimation(0.95, 0.0, AnimationDuration) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
+
+            // The menu a click opens appears only after the ring, on top of it.
+            fade.CurrentTimeInvalidated += (s, e) => BringToTop();
 
             _scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
             _scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);

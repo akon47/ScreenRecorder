@@ -62,10 +62,13 @@ namespace ScreenRecorder.Services
         private string _currentFile;
         private DateTime _lastDiskCheck;
         private bool _resolvingTarget;
+        private bool _stopIsExplained;
+        private string _savedWhileExplained;
         private bool _disposed;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsIdle))]
+        [NotifyPropertyChangedFor(nameof(IsUnused))]
         [NotifyPropertyChangedFor(nameof(IsArmed))]
         [NotifyPropertyChangedFor(nameof(IsRecording))]
         [NotifyPropertyChangedFor(nameof(IsPaused))]
@@ -110,6 +113,13 @@ namespace ScreenRecorder.Services
         private bool _isHardwareDetected;
 
         public bool IsIdle => State == RecordingState.Idle;
+
+        /// <summary>
+        /// Idle and nothing being picked either. The picker belongs to the idle state, but
+        /// nothing may pop up over it, let alone close the app.
+        /// </summary>
+        public bool IsUnused => State == RecordingState.Idle && !_resolvingTarget;
+
         public bool IsArmed => State == RecordingState.Armed;
         public bool IsRecording => State == RecordingState.Recording;
         public bool IsPaused => State == RecordingState.Paused;
@@ -147,6 +157,18 @@ namespace ScreenRecorder.Services
 
             _timer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher) { Interval = TickInterval };
             _timer.Tick += OnTick;
+
+            _settings.PropertyChanged += OnSettingsChanged;
+        }
+
+        private void OnSettingsChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            // The switch stays usable while recording, so it has to do something then.
+            if (e.PropertyName == nameof(AppSettings.ExcludeFromCapture)
+                && (State == RecordingState.Recording || State == RecordingState.Paused))
+            {
+                _exclusion.SetActive(_settings.ExcludeFromCapture);
+            }
         }
 
         /// <summary>
@@ -255,14 +277,14 @@ namespace ScreenRecorder.Services
                 return;
 
             ResolvedCaptureTarget resolved;
-            _resolvingTarget = true;
+            SetResolvingTarget(true);
             try
             {
                 resolved = resolveTarget();
             }
             finally
             {
-                _resolvingTarget = false;
+                SetResolvingTarget(false);
             }
 
             if (resolved == null)
@@ -277,6 +299,12 @@ namespace ScreenRecorder.Services
             await BeginAsync(resolved, kind, container);
         }
 
+        private void SetResolvingTarget(bool resolving)
+        {
+            _resolvingTarget = resolving;
+            OnPropertyChanged(nameof(IsUnused));
+        }
+
         /// <summary>Starts recording the target that was waiting.</summary>
         private Task StartArmedAsync()
         {
@@ -289,10 +317,13 @@ namespace ScreenRecorder.Services
             if (target.WindowHandle != IntPtr.Zero)
             {
                 // The window may have been moved since it was picked, or be gone.
-                target = ResolveWindow(target.WindowHandle);
+                target = FindWindow(target.WindowHandle, out string error);
                 if (target == null)
                 {
+                    // First let go, then tell: while the message is up a shortcut can already
+                    // start the next recording, which this must not touch any more.
                     Disarm();
+                    _dialogs.ShowError(error);
                     return Task.CompletedTask;
                 }
 
@@ -309,12 +340,28 @@ namespace ScreenRecorder.Services
             if (!await RunCountdownAsync(_settings.RecordDelay, State))
                 return;
 
+            string error = null;
+            if (target.WindowHandle != IntPtr.Zero)
+            {
+                // Closed, hidden or minimized while it was picked or counted down: what is on
+                // the screen in its place now must not be recorded.
+                target = FindWindow(target.WindowHandle, out error);
+            }
+
             string filePath = RecordingRequestBuilder.BuildFilePath(_settings.RecordDirectory, DateTime.Now, container.Extension);
-            if (File.Exists(filePath) || !StartEncoder(target, container, filePath))
+            ResolvedCaptureTarget wanted = target;
+            if (target == null || File.Exists(filePath) || (error = StartEncoder(ref target, container, filePath)) != null)
             {
                 Disarm();
+                _exclusion.SetActive(false); // switched on just before the start that failed
+                if (error != null)
+                    _dialogs.ShowError(error);
                 return;
             }
+
+            // Recorded as a part of the screen: a border that follows the window would lie.
+            if (target.WindowHandle != wanted.WindowHandle)
+                CloseRecordingFrame();
 
             _armedTarget = null;
             _currentFile = filePath;
@@ -426,21 +473,25 @@ namespace ScreenRecorder.Services
             }
         }
 
-        /// <summary>A window picked from the list: where it is now, and on which monitor.</summary>
+        /// <summary>A window picked from the list, telling the user when it cannot be recorded.</summary>
         private ResolvedCaptureTarget ResolveWindow(IntPtr windowHandle)
         {
-            Rect? bounds = WindowRegion.GetVirtualBounds(windowHandle);
-            if (bounds == null)
-            {
-                // Closed or minimized since the list was shown.
-                _dialogs.ShowError(Properties.Resources.WindowNotAvailable);
-                return null;
-            }
+            ResolvedCaptureTarget target = FindWindow(windowHandle, out string error);
+            if (target == null)
+                _dialogs.ShowError(error);
+            return target;
+        }
 
-            MonitorInfo monitor = MonitorOf(bounds.Value);
+        /// <summary>Where a window is now, and on which monitor; null (and why) when it cannot be recorded.</summary>
+        private static ResolvedCaptureTarget FindWindow(IntPtr windowHandle, out string error)
+        {
+            error = null;
+            Rect? bounds = WindowRegion.GetVirtualBounds(windowHandle);
+            MonitorInfo monitor = bounds == null ? null : MonitorOf(bounds.Value);
             if (monitor == null)
             {
-                _dialogs.ShowError(Properties.Resources.WindowNotAvailable);
+                // Closed, hidden or minimized in the meantime.
+                error = Properties.Resources.WindowNotAvailable;
                 return null;
             }
 
@@ -450,7 +501,7 @@ namespace ScreenRecorder.Services
             Rect? region = RecordingRequestBuilder.NormalizeRegion(Rect.Offset(onMonitor, -monitor.Bounds.X, -monitor.Bounds.Y));
             if (region == null)
             {
-                _dialogs.ShowError(Properties.Resources.RegionSizeError);
+                error = Properties.Resources.RegionSizeError;
                 return null;
             }
 
@@ -523,7 +574,8 @@ namespace ScreenRecorder.Services
                     await Task.Delay(1000, _countdownCancellation.Token);
                 }
 
-                return !_disposed;
+                // Stopped after the last second had passed, but before this got its turn.
+                return !_disposed && !_countdownCancellation.IsCancellationRequested;
             }
             catch (OperationCanceledException)
             {
@@ -539,24 +591,38 @@ namespace ScreenRecorder.Services
             }
         }
 
-        private bool StartEncoder(ResolvedCaptureTarget target, ContainerFormat container, string filePath)
+        /// <summary>
+        /// Starts the engine; returns what to tell the user when that failed, else null.
+        /// <paramref name="target"/> becomes what is really recorded.
+        /// </summary>
+        private string StartEncoder(ref ResolvedCaptureTarget target, ContainerFormat container, string filePath)
         {
+            // Asked only when it matters: the answer may take a probe of the encoders.
+            bool av1Usable = _settings.VideoCodec != VideoCodec.Av1
+                || HardwareEncoders.GetBest(VideoCodec.Av1, RecordingRequestBuilder.EffectiveRateControl(_settings)) != HwAccel.Software;
+
             try
             {
-                _encoder.Start(RecordingRequestBuilder.Build(_settings, target, container, filePath));
-                return true;
+                _encoder.Start(RecordingRequestBuilder.Build(_settings, target, container, filePath, av1Usable));
+                return null;
             }
             catch when (target.WindowHandle != IntPtr.Zero)
             {
-                // Some windows cannot be captured as a window; record that part of the screen instead.
                 TryDelete(filePath);
-                return StartEncoder(target.AsRegion(), container, filePath);
+
+                // Some windows cannot be captured as a window; record that part of the screen
+                // instead - but only while the window is there to be seen.
+                ResolvedCaptureTarget now = FindWindow(target.WindowHandle, out string error);
+                if (now == null)
+                    return error;
+
+                target = now.AsRegion();
+                return StartEncoder(ref target, container, filePath);
             }
             catch
             {
                 TryDelete(filePath);
-                _dialogs.ShowError(Properties.Resources.FailedToStartRecording);
-                return false;
+                return Properties.Resources.FailedToStartRecording;
             }
         }
 
@@ -641,10 +707,33 @@ namespace ScreenRecorder.Services
             HasAudioLevel = false;
             State = RecordingState.Idle;
 
-            if (file != null && File.Exists(file))
+            FinishRecording(file, e.Completed);
+        }
+
+        /// <summary>Tells how the recording ended: saved, or left without a proper end (disk full, share gone).</summary>
+        internal void FinishRecording(string file, bool completed)
+        {
+            if (file == null || !File.Exists(file))
+                return;
+
+            LastSavedFile = file;
+            if (completed && _stopIsExplained)
             {
-                LastSavedFile = file;
+                // A notification cannot be clicked while the message is up: it comes after it.
+                _savedWhileExplained = file;
+            }
+            else if (completed)
+            {
                 RecordingSaved?.Invoke(this, file);
+            }
+            else if (!_stopIsExplained && !_disposed)
+            {
+                // Not from inside Stop: the message waits for the user.
+                _dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!_disposed)
+                        _dialogs.ShowError(Properties.Resources.RecordingNotFinalized);
+                }));
             }
         }
 
@@ -669,8 +758,22 @@ namespace ScreenRecorder.Services
             if (State != RecordingState.Recording && State != RecordingState.Paused)
                 return;
 
-            Stop();
+            _savedWhileExplained = null;
+            _stopIsExplained = true;
+            try
+            {
+                Stop();
+            }
+            finally
+            {
+                _stopIsExplained = false;
+            }
+
+            string saved = _savedWhileExplained;
+            _savedWhileExplained = null;
             _dialogs.ShowError(message);
+            if (saved != null && !_disposed)
+                RecordingSaved?.Invoke(this, saved);
         }
 
         private void OnTick(object sender, EventArgs e)
@@ -743,10 +846,17 @@ namespace ScreenRecorder.Services
         /// </summary>
         private void ShowWaitingFrame(ResolvedCaptureTarget target)
         {
-            if (target.FrameRegion.IsEmpty)
-                return;
+            Rect region = target.FrameRegion;
+            if (region.IsEmpty)
+            {
+                // A whole display has no border while it is recorded, but has to be marked now.
+                MonitorInfo monitor = MonitorInfo.GetMonitorInfo(target.DeviceName);
+                if (monitor == null)
+                    return;
+                region = RecordingFrameWindow.InsideOf(monitor.Bounds);
+            }
 
-            _frameWindow = new RecordingFrameWindow(target.FrameRegion, target.WindowHandle, isRecording: false);
+            _frameWindow = new RecordingFrameWindow(region, target.WindowHandle, isRecording: false);
             _frameWindow.Show();
         }
 
@@ -771,6 +881,7 @@ namespace ScreenRecorder.Services
                 return;
             _disposed = true;
 
+            _settings.PropertyChanged -= OnSettingsChanged;
             _countdownCancellation?.Cancel();
             _timer.Stop();
 

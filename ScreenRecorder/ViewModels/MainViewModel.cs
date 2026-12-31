@@ -121,7 +121,7 @@ namespace ScreenRecorder.ViewModels
             {
                 string last = Recording.LastSavedFile;
                 bool lastIsHere = last != null
-                    && string.Equals(System.IO.Path.GetDirectoryName(last), directory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+                    && string.Equals(System.IO.Path.GetDirectoryName(last)?.TrimEnd('\\', '/'), directory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
                 _dialogs.OpenFolder(directory, lastIsHere ? last : null);
                 return;
             }
@@ -132,7 +132,11 @@ namespace ScreenRecorder.ViewModels
         }
 
         [RelayCommand]
-        private void OpenShortcutSettings() => _dialogs.ShowShortcutEditor(_shortcuts.Shortcuts);
+        private void OpenShortcutSettings()
+        {
+            _shortcuts.RetryKeysInUse(); // the editor shows which keys are taken: as of now
+            _dialogs.ShowShortcutEditor(_shortcuts.Shortcuts);
+        }
 
         #endregion
 

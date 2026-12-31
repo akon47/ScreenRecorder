@@ -298,7 +298,9 @@ namespace ScreenRecorder.Encoder
                     _device, target.Layers, target.Width, target.Height, CaptureOutputFormat.Nv12,
                     o.DrawCursor, showBorder: false,
                     gridFps, 1, variable, keepAliveSeconds: 1.0,
-                    recorder, recorder, _ring));
+                    recorder, recorder, _ring,
+                    // Only a bitrate is spread over the grid rate; constant quality is not.
+                    fillSeconds: o.RateControl == RateControl.Cbr ? 0.1 : 0));
             }
 
             if (audioParams != null)
@@ -370,12 +372,20 @@ namespace ScreenRecorder.Encoder
                 int width = Math.Max(2, (int)Math.Round(item.Size.Width * scale) & ~1);
                 int height = Math.Max(2, (int)Math.Round(item.Size.Height * scale) & ~1);
 
+                // Room for the window to grow to the whole monitor (maximized, dragged larger).
+                MonitorInfo monitorOfWindow = MonitorInfo.FromWindow(o.WindowHandle);
+                var room = new Windows.Graphics.SizeInt32
+                {
+                    Width = (int)(monitorOfWindow?.PhysicalBounds.Width ?? 0),
+                    Height = (int)(monitorOfWindow?.PhysicalBounds.Height ?? 0),
+                };
+
                 return new VideoTarget
                 {
-                    Layers = new List<CaptureLayer> { new CaptureLayer { Item = item, Area = new RawRect(0, 0, width, height) } },
+                    Layers = new List<CaptureLayer> { new CaptureLayer { Item = item, Area = new RawRect(0, 0, width, height), Room = room } },
                     Width = width,
                     Height = height,
-                    RefreshRate = MonitorInfo.FromWindow(o.WindowHandle)?.RefreshRate ?? 0,
+                    RefreshRate = monitorOfWindow?.RefreshRate ?? 0,
                 };
             }
 
@@ -558,9 +568,14 @@ namespace ScreenRecorder.Encoder
                         gif.Fault);
                 }
 
+                bool emptyGif = gif.RecordedVideoFrames == 0 && gif.BytesWritten > 0;
                 gif.Faulted -= OnWriteFaulted;
                 try { gif.Dispose(); } catch { }
                 _gif = null;
+
+                // Only a header: nothing opens it.
+                if (emptyGif)
+                    TryDeleteFile(_url);
             }
 
             try { _ring?.Dispose(); } catch { }

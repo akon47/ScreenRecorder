@@ -193,7 +193,7 @@ namespace ScreenRecorder.Services
 
             if (seenByUser)
                 _settings.NotifiedUpdateVersion = found.Version.ToString(3);
-            else
+            else if (_announceTimer?.IsEnabled != true) // else a recording has just ended: the timer does it
                 AnnounceIfDue();
         }
 
@@ -222,7 +222,8 @@ namespace ScreenRecorder.Services
 
         private void OnRecorderChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (Available == null || _announceTimer == null)
+            // Also with nothing to announce yet: a version found in the next seconds waits as well.
+            if (_announceTimer == null)
                 return;
 
             // Idle again: give the "saved" notification its moment first. Busy again: wait on.

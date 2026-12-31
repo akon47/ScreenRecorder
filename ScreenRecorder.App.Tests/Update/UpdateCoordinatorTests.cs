@@ -155,6 +155,26 @@ namespace ScreenRecorder.AppTests.Update
         }
 
         [TestMethod]
+        public void FoundRightAfterARecording_DoesNotReplaceItsSavedNotification()
+        {
+            StaRunner.Run(() =>
+            {
+                using var rig = new Rig();
+                rig.Coordinator.Start();
+                rig.Recorder.IsIdle = false;
+                rig.Recorder.Raise();
+                rig.Recorder.IsIdle = true;
+                rig.Recorder.Raise(); // saved: its notification is up now
+
+                rig.Service.Found = FakeUpdateService.Version330;
+                rig.Check();
+
+                Assert.AreEqual(0, rig.Dialogs.UpdateNotifications.Count);
+                Assert.IsTrue(rig.Coordinator.IsUpdateAvailable, "told a little later, by the timer");
+            });
+        }
+
+        [TestMethod]
         public void AnnounceIfDue_WithNothingNew_DoesNothing()
         {
             using var rig = new Rig();

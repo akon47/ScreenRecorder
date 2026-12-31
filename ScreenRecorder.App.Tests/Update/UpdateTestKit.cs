@@ -46,6 +46,25 @@ namespace ScreenRecorder.AppTests.Update
 
         public void Serve(string url, byte[] body) => _routes[url] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
 
+        /// <summary>Answers, sends a little, and then nothing more - without ending the connection.</summary>
+        public void ServeAndStall(string url)
+            => _routes[url] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) };
+
+        private sealed class StalledStream : System.IO.MemoryStream
+        {
+            private bool _begun;
+
+            public StalledStream() : base(new byte[100]) { }
+
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                if (_begun)
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                _begun = true;
+                return Read(buffer.Span.Slice(0, 10));
+            }
+        }
+
         public void Serve(string url, string body) => Serve(url, Encoding.ASCII.GetBytes(body));
 
         public void Fail(string url, HttpStatusCode status) => _routes[url] = () => new HttpResponseMessage(status);
@@ -146,7 +165,10 @@ namespace ScreenRecorder.AppTests.Update
         public void ShowUpdateWindow(UpdateViewModel viewModel) => UpdateWindows.Add(viewModel);
         public void OpenUrl(string url) => OpenedUrls.Add(url);
 
-        public void ShowError(string message) { }
+        public List<string> Errors { get; } = new List<string>();
+        public List<string> OpenedFolders { get; } = new List<string>();
+
+        public void ShowError(string message) => Errors.Add(message);
         public string PickFolder(string description, string initialPath) => null;
         public ScreenRecorder.Region.RegionSelectionResult SelectRegion(ScreenRecorder.Region.RegionSelectionMode initialMode, out ScreenRecorder.Region.RegionSelectionMode lastMode)
         {
@@ -155,7 +177,7 @@ namespace ScreenRecorder.AppTests.Update
         }
 
         public void ShowShortcutEditor(IReadOnlyList<ScreenRecorder.Shortcut.ShortcutBinding> shortcuts) { }
-        public void OpenFolder(string folder, string selectFile = null) { }
+        public void OpenFolder(string folder, string selectFile = null) => OpenedFolders.Add(folder);
         public void ShowSavedNotification(string filePath) { }
     }
 }

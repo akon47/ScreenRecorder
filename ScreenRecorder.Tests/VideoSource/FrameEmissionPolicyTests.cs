@@ -142,6 +142,38 @@ namespace ScreenRecorder.Tests.VideoSource
         }
 
         [TestMethod]
+        public void Vfr_FillTicks_RepeatShortlyAfterAPicture_ThenStop()
+        {
+            var policy = new FrameEmissionPolicy(variableFrameRate: true, keepAliveTicks: 30, fillTicks: 3);
+            Assert.AreEqual(FrameAction.None, policy.Decide(0, hasNewContent: false), "nothing to repeat yet");
+            policy.MarkPicture(0);
+
+            var repeated = new List<long>();
+            for (long k = 1; k < 60; k++)
+            {
+                if (policy.Decide(k, hasNewContent: false) == FrameAction.RepeatLast)
+                {
+                    repeated.Add(k);
+                    policy.MarkEmitted(k);
+                }
+            }
+
+            // Repeats must not count as pictures, or a still screen would be filled for ever.
+            CollectionAssert.AreEqual(new long[] { 1, 2, 3, 33 }, repeated);
+        }
+
+        [TestMethod]
+        public void Vfr_FillTicks_AreLeftOutWhileTheEncoderIsBehind()
+        {
+            var policy = new FrameEmissionPolicy(variableFrameRate: true, keepAliveTicks: 30, fillTicks: 3);
+            policy.MarkPicture(0);
+
+            Assert.AreEqual(FrameAction.None, policy.Decide(1, hasNewContent: false, encoderIsBehind: true));
+            Assert.AreEqual(FrameAction.EncodeNew, policy.Decide(1, hasNewContent: true, encoderIsBehind: true));
+            Assert.AreEqual(FrameAction.RepeatLast, policy.Decide(30, hasNewContent: false, encoderIsBehind: true), "the keep-alive stays");
+        }
+
+        [TestMethod]
         public void Vfr_NeverFillsMissedTicks()
         {
             var policy = Vfr();

@@ -43,6 +43,16 @@ namespace ScreenRecorder.Views
             }
         }
 
+        /// <summary>
+        /// The rectangle that puts the border just inside <paramref name="display"/>: around a
+        /// whole display it would be off the screen.
+        /// </summary>
+        internal static Rect InsideOf(Rect display)
+        {
+            const double room = 4 * BorderWidth; // enough for the border at 400 %
+            return Rect.Inflate(display, -room, -room);
+        }
+
         /// <param name="desktopRegion">Recorded rectangle in desktop pixels.</param>
         /// <param name="followWindow">Window to track, or zero for a fixed area.</param>
         /// <param name="isRecording">See <see cref="IsRecording"/>.</param>
@@ -122,9 +132,9 @@ namespace ScreenRecorder.Views
         private void Follow()
         {
             Rect? bounds = WindowRegion.GetVirtualBounds(_followWindow);
-            if (bounds == null)
+            if (bounds == null || WindowRegion.IsCloaked(_followWindow))
             {
-                // Minimized or gone: nothing to frame right now.
+                // Minimized, gone or on another virtual desktop: nothing to frame right now.
                 if (Visibility == Visibility.Visible)
                     Visibility = Visibility.Hidden;
                 return;

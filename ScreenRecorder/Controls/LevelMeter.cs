@@ -185,6 +185,7 @@ namespace ScreenRecorder.Controls
             {
                 _state = LevelMeterState.Silent;
                 _lastFrame = Stopwatch.GetTimestamp();
+                Source.ReadAudioPeak(); // the loudest moment while nobody looked is not the level now
                 CompositionTarget.Rendering += OnRendering;
             }
             else

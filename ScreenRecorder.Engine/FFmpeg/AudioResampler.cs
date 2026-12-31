@@ -28,6 +28,16 @@ namespace MediaEncoder
         public int InRate => _inRate;
         public int InChannels { get; }
 
+        /// <summary>Whether FFmpeg knows a speaker layout for this many channels (and so can mix them down).</summary>
+        public static bool HasLayout(int channels)
+        {
+            AVChannelLayout layout;
+            ffmpeg.av_channel_layout_default(&layout, channels);
+            bool known = layout.order != AVChannelOrder.AV_CHANNEL_ORDER_UNSPEC;
+            ffmpeg.av_channel_layout_uninit(&layout);
+            return known;
+        }
+
         /// <param name="enableRateCompensation">
         /// Allows <see cref="SetCompensation"/>: tiny run-time ratio corrections used to follow a
         /// capture device's clock. Forces the resampling stage on even when the rates match —
@@ -62,7 +72,10 @@ namespace MediaEncoder
 
             int initResult = ffmpeg.swr_init(_swr);
             if (initResult < 0)
+            {
+                Dispose(); // the caller never gets this object
                 throw new InvalidOperationException($"swr_init failed: {FFmpegHelper.GetErrorString(initResult)}");
+            }
         }
 
         /// <summary>

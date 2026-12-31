@@ -322,6 +322,12 @@ namespace ScreenRecorder.Encoder
                 }
             }
 
+            if (!HardwareEncoders.IsSafeSize(settings.Codec, settings.Hw, settings.Width, settings.Height))
+            {
+                Log.Note($"{settings.Codec} on {settings.Hw} does not take {settings.Width}x{settings.Height}, using the software encoder");
+                settings.Hw = HwAccel.Software;
+            }
+
             if (settings.Hw != HwAccel.Software)
             {
                 try
@@ -427,6 +433,9 @@ namespace ScreenRecorder.Encoder
 
             return false;
         }
+
+        /// <summary>True while more than a frame or two wait for the encoder.</summary>
+        public bool IsBehind => _videoIn.Count > 2;
 
         /// <summary>
         /// Copying entry point: the frame is copied into a pooled buffer, so the caller may
@@ -763,6 +772,8 @@ namespace ScreenRecorder.Encoder
             try
             {
                 bool finalized = _container != null && _container.Complete();
+                if (!finalized && _container?.CompletionError != null)
+                    Interlocked.CompareExchange(ref _fault, new InvalidOperationException(_container.CompletionError), null);
                 CompletedSuccessfully = finalized && Volatile.Read(ref _fault) == null;
                 if (_container != null)
                 {

@@ -253,6 +253,38 @@ namespace ScreenRecorder.AppTests.Update
             Assert.AreEqual(0, rig.Web.Requests.Count);
         }
 
+        [TestMethod, Timeout(30_000)]
+        public void Download_ThatStalls_FailsInsteadOfWaitingForever()
+        {
+            using var rig = new Rig();
+            rig.Publish("3.3.0");
+            using UpdateService service = rig.Service();
+            service.StallLimit = TimeSpan.FromMilliseconds(300);
+            UpdateManifest manifest = service.CheckAsync(CancellationToken.None).Result;
+            rig.Web.ServeAndStall(Base + "/releases/download/3.3.0/ScreenRecorder_Setup_v3.3.0.exe");
+
+            var error = Assert.ThrowsException<AggregateException>(() => service.DownloadAsync(manifest, null, CancellationToken.None).Wait());
+
+            Assert.IsInstanceOfType(error.InnerException, typeof(TimeoutException), "not a cancellation: nobody cancelled");
+            Assert.AreEqual(0, Directory.GetFiles(rig.Temp.Path).Length);
+        }
+
+        [TestMethod]
+        public void Download_RemovesTheInstallersOfEarlierUpdates_AndNothingElse()
+        {
+            using var rig = new Rig();
+            rig.Publish("3.3.0");
+            using UpdateService service = rig.Service();
+            UpdateManifest manifest = service.CheckAsync(CancellationToken.None).Result;
+            File.WriteAllText(rig.Temp.File("ScreenRecorder_Setup_v3.1.0.exe"), "old");
+            File.WriteAllText(rig.Temp.File("other.exe"), "not ours");
+
+            using VerifiedInstaller installer = service.DownloadAsync(manifest, null, CancellationToken.None).Result;
+
+            CollectionAssert.AreEquivalent(new[] { "ScreenRecorder_Setup_v3.3.0.exe", "other.exe" },
+                Array.ConvertAll(Directory.GetFiles(rig.Temp.Path), Path.GetFileName));
+        }
+
         [TestMethod]
         public void Download_Cancelled_LeavesNothing()
         {

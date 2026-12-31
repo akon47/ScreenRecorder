@@ -55,6 +55,14 @@ namespace ScreenRecorder.Services
 
     public sealed class DialogService : IDialogService
     {
+        private readonly CaptureExclusionService _exclusion;
+
+        /// <param name="exclusion">Keeps these windows out of a recording that runs, or begins while one is open.</param>
+        public DialogService(CaptureExclusionService exclusion)
+        {
+            _exclusion = exclusion ?? throw new ArgumentNullException(nameof(exclusion));
+        }
+
         private static Window Owner
         {
             get
@@ -64,9 +72,31 @@ namespace ScreenRecorder.Services
             }
         }
 
+        private readonly Dictionary<string, Window> _errors = new Dictionary<string, Window>();
+        private Window _shortcutEditor;
+
         public void ShowError(string message)
         {
-            MessageDialog.Show(Owner, message);
+            // The shortcuts work while a message is up: pressing one again must not pile up
+            // copies of the message that is there already.
+            if (_errors.TryGetValue(message, out Window open))
+            {
+                open.Activate();
+                return;
+            }
+
+            try
+            {
+                MessageDialog.Show(Owner, message, window =>
+                {
+                    _errors[message] = window;
+                    _exclusion.Register(window);
+                });
+            }
+            finally
+            {
+                _errors.Remove(message);
+            }
         }
 
         public string PickFolder(string description, string initialPath)
@@ -91,15 +121,25 @@ namespace ScreenRecorder.Services
 
         public void ShowShortcutEditor(IReadOnlyList<ShortcutBinding> shortcuts)
         {
+            // A second one (from the tray menu) would switch the shortcuts on again under the first.
+            if (_shortcutEditor != null)
+            {
+                _shortcutEditor.Activate();
+                return;
+            }
+
             // While the editor is open, typed key combinations must not trigger their commands.
             GlobalHotKey.PassthroughGlobalHotKey = true;
             try
             {
                 var window = new ShortcutEditorWindow(shortcuts) { Owner = Owner };
+                _shortcutEditor = window;
+                _exclusion.Register(window);
                 window.ShowDialog();
             }
             finally
             {
+                _shortcutEditor = null;
                 GlobalHotKey.PassthroughGlobalHotKey = false;
             }
         }
@@ -123,7 +163,7 @@ namespace ScreenRecorder.Services
         {
             try
             {
-                ToastWindow.ShowSaved(filePath, () => OpenFolder(Path.GetDirectoryName(filePath), filePath));
+                ToastWindow.ShowSaved(filePath, () => OpenFolder(Path.GetDirectoryName(filePath), filePath), _exclusion.Register);
             }
             catch
             {
@@ -134,7 +174,7 @@ namespace ScreenRecorder.Services
         {
             try
             {
-                ToastWindow.ShowUpdateAvailable(version, onClick);
+                ToastWindow.ShowUpdateAvailable(version, onClick, _exclusion.Register);
             }
             catch
             {
@@ -145,7 +185,7 @@ namespace ScreenRecorder.Services
         {
             try
             {
-                ToastWindow.ShowUpdated(version);
+                ToastWindow.ShowUpdated(version, _exclusion.Register);
             }
             catch
             {
@@ -159,12 +199,14 @@ namespace ScreenRecorder.Services
             if (_updateWindow != null)
             {
                 _updateWindow.Activate();
+                _ = _updateWindow.ViewModel.CheckAgainAsync();
                 return;
             }
 
             var window = new UpdateWindow(viewModel);
             window.Closed += (s, e) => _updateWindow = null;
             _updateWindow = window;
+            _exclusion.Register(window);
             window.Show();
             window.Activate();
 

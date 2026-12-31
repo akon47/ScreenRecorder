@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using ScreenRecorder.DirectX;
 
 namespace ScreenRecorder.Models
@@ -62,7 +63,11 @@ namespace ScreenRecorder.Models
             if (monitor == null)
                 throw new ArgumentNullException(nameof(monitor));
 
-            return new CaptureTarget(CaptureTargetKind.Display, monitor.DeviceName, monitor.Description);
+            string description = string.Format(CultureInfo.InvariantCulture, "{0}: {1}x{2} @ {3},{4}",
+                Properties.Resources.Display, monitor.PhysicalWidth, monitor.PhysicalHeight, monitor.Left, monitor.Top);
+            if (monitor.IsPrimary)
+                description += " (" + Properties.Resources.PrimaryDisplay + ")";
+            return new CaptureTarget(CaptureTargetKind.Display, monitor.DeviceName, description);
         }
 
         /// <summary>A display target known only by name (restored from settings; may be unplugged).</summary>

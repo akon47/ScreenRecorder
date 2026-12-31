@@ -51,6 +51,25 @@ namespace ScreenRecorder.Region
         }
 
         /// <summary>
+        /// The lower right corner of a dragged area. The pointer cannot go further than the last
+        /// pixel of a monitor, so being on that one means "up to the edge".
+        /// </summary>
+        internal Point ToCorner(Point last) => ToCorner(last, _monitors.Select(m => m.Bounds));
+
+        internal static Point ToCorner(Point last, IEnumerable<Rect> monitors)
+        {
+            foreach (Rect monitor in monitors)
+            {
+                if (last.X < monitor.Left || last.Y < monitor.Top || last.X >= monitor.Right || last.Y >= monitor.Bottom)
+                    continue;
+
+                return new Point(last.X >= monitor.Right - 1 ? monitor.Right : last.X, last.Y >= monitor.Bottom - 1 ? monitor.Bottom : last.Y);
+            }
+
+            return last;
+        }
+
+        /// <summary>
         /// The monitor that wholly contains <paramref name="desktopRect"/>, or null when the
         /// rectangle spans more than one.
         /// </summary>

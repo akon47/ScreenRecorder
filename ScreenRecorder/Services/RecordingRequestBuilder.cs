@@ -89,13 +89,20 @@ namespace ScreenRecorder.Services
         /// The codec a video recording will use: the advanced choice when advanced settings are
         /// on and the selected file format can hold it, otherwise H.264.
         /// </summary>
-        public static VideoCodec EffectiveVideoCodec(AppSettings s)
+        /// <param name="av1Usable">False when no hardware encoder for AV1 works here: in software it is too slow for a screen.</param>
+        public static VideoCodec EffectiveVideoCodec(AppSettings s, bool av1Usable = true)
         {
+            if (s.VideoCodec == VideoCodec.Av1 && !av1Usable)
+                return DefaultVideoCodec;
+
             if (!s.AdvancedSettings || !MediaFormat.SupportsVideoCodec(s.RecordFormat, s.VideoCodec))
                 return DefaultVideoCodec;
 
             return s.VideoCodec;
         }
+
+        public static RateControl EffectiveRateControl(AppSettings s)
+            => EffectiveQualityMode(s) == RecordQualityMode.Bitrate ? RateControl.Cbr : RateControl.Cq;
 
         public static AudioCodec EffectiveAudioCodec(AppSettings s)
             => s.AdvancedSettings ? s.AudioCodec : DefaultAudioCodec;
@@ -153,7 +160,7 @@ namespace ScreenRecorder.Services
             return new Rect(region.X, region.Y, width, height);
         }
 
-        public static RecordingOptions Build(AppSettings s, ResolvedCaptureTarget target, ContainerFormat container, string filePath)
+        public static RecordingOptions Build(AppSettings s, ResolvedCaptureTarget target, ContainerFormat container, string filePath, bool av1Usable = true)
         {
             if (s == null) throw new ArgumentNullException(nameof(s));
             if (target == null) throw new ArgumentNullException(nameof(target));
@@ -170,9 +177,9 @@ namespace ScreenRecorder.Services
                 Format = container.Format,
                 Url = filePath,
 
-                VideoCodec = EffectiveVideoCodec(s),
+                VideoCodec = EffectiveVideoCodec(s, av1Usable),
                 VideoBitrate = s.VideoBitrate,
-                RateControl = quality == RecordQualityMode.Bitrate ? RateControl.Cbr : RateControl.Cq,
+                RateControl = EffectiveRateControl(s),
                 Quality = quality.ToQualityValue(),
                 FrameRate = EffectiveFrameRate(s),
 

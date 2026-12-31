@@ -55,13 +55,21 @@ namespace ScreenRecorder.Tests.Encoding
         [DataRow("mp4")]
         [DataRow("matroska")]
         [DataRow("mov")]
-        [DataRow("avi")]
         [DataRow("mpegts")]
-        public void SupportsVideoCodec_H264AndHevc_GoIntoEveryContainer(string format)
+        public void SupportsVideoCodec_H264AndHevc_GoIntoEveryOtherContainer(string format)
         {
             Assert.IsTrue(MediaFormat.SupportsVideoCodec(format, VideoCodec.H264));
             Assert.IsTrue(MediaFormat.SupportsVideoCodec(format, VideoCodec.Hevc));
             Assert.IsTrue(MediaFormat.SupportsVideoCodec(format, VideoCodec.H265));
+        }
+
+        [TestMethod]
+        public void SupportsVideoCodec_Avi_TakesH264Only()
+        {
+            // AVI has no code for H.265: the muxer accepts it, but no player can read the file.
+            Assert.IsTrue(MediaFormat.SupportsVideoCodec("avi", VideoCodec.H264));
+            Assert.IsFalse(MediaFormat.SupportsVideoCodec("avi", VideoCodec.Hevc));
+            Assert.IsFalse(MediaFormat.SupportsVideoCodec("avi", VideoCodec.H265));
         }
 
         [TestMethod]

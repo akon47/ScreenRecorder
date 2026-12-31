@@ -6,11 +6,18 @@ using System.Windows.Input;
 
 namespace ScreenRecorder.Shortcut
 {
+    /// <summary>A registered (or refused) system-wide hot key; disposing gives the keys back.</summary>
+    public interface IHotKey : IDisposable
+    {
+        /// <summary>False when something else already holds this key combination.</summary>
+        bool IsRegistered { get; }
+    }
+
     /// <summary>
     /// One system-wide hot key (RegisterHotKey) that invokes a callback on the UI thread.
     /// Disposing unregisters it.
     /// </summary>
-    public sealed class GlobalHotKey : IDisposable
+    public sealed class GlobalHotKey : IHotKey
     {
         /// <summary>
         /// While true, hot keys are not acted on — set while the shortcut editor is open so the
@@ -24,6 +31,9 @@ namespace ScreenRecorder.Shortcut
         {
             private const int WmHotKey = 0x0312;
 
+            /// <summary>MOD_NOREPEAT: keys held down are one press, not a start, a stop, a start...</summary>
+            private const ModifierKeys NoRepeat = (ModifierKeys)0x4000;
+
             private readonly Action _callback;
             private readonly int _id;
             private bool _registered;
@@ -35,7 +45,7 @@ namespace ScreenRecorder.Shortcut
 
                 try
                 {
-                    _registered = RegisterHotKey(Handle, _id, gesture.Modifiers, (Keys)KeyInterop.VirtualKeyFromKey(gesture.Key));
+                    _registered = RegisterHotKey(Handle, _id, gesture.Modifiers | NoRepeat, (Keys)KeyInterop.VirtualKeyFromKey(gesture.Key));
                 }
                 catch
                 {

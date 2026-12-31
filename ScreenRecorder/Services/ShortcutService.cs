@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Input;
+using System.Windows.Threading;
 using ScreenRecorder.Shortcut;
 
 namespace ScreenRecorder.Services
@@ -23,13 +24,40 @@ namespace ScreenRecorder.Services
 
         private readonly List<ShortcutBinding> _shortcuts = new List<ShortcutBinding>();
         private readonly SettingsStore _store;
+        private readonly Func<KeyGesture, Action, IHotKey> _registerHotKey;
+        private readonly DispatcherTimer _retryTimer;
         private bool _disposed;
 
         public IReadOnlyList<ShortcutBinding> Shortcuts => _shortcuts;
 
-        public ShortcutService(SettingsStore store)
+        public ShortcutService(SettingsStore store) : this(store, null)
+        {
+        }
+
+        /// <param name="registerHotKey">See <see cref="ShortcutBinding"/>.</param>
+        internal ShortcutService(SettingsStore store, Func<KeyGesture, Action, IHotKey> registerHotKey)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
+            _registerHotKey = registerHotKey;
+
+            // Nothing tells when another program gives a key combination back.
+            _retryTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = RetryInterval };
+            _retryTimer.Tick += (s, e) => RetryKeysInUse();
+        }
+
+        private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(30);
+
+        /// <summary>Tries again to get the key combinations that something else held.</summary>
+        public void RetryKeysInUse()
+        {
+            bool waiting = false;
+            foreach (ShortcutBinding shortcut in _shortcuts)
+            {
+                shortcut.Retry();
+                waiting |= shortcut.IsInUse;
+            }
+
+            _retryTimer.IsEnabled = waiting && !_disposed;
         }
 
         /// <summary>
@@ -38,7 +66,7 @@ namespace ScreenRecorder.Services
         /// </summary>
         public ShortcutBinding Register(string id, string displayName, ICommand command, KeyGesture defaultKeyGesture = null)
         {
-            var binding = new ShortcutBinding(id, displayName, command, defaultKeyGesture);
+            var binding = new ShortcutBinding(id, displayName, command, defaultKeyGesture, _registerHotKey);
 
             binding.KeyGesture = _store.Settings.Shortcuts.TryGetValue(id, out ShortcutSetting saved) && saved != null
                 ? saved.ToGesture()
@@ -46,6 +74,8 @@ namespace ScreenRecorder.Services
 
             binding.PropertyChanged += OnShortcutChanged;
             _shortcuts.Add(binding);
+            if (binding.IsInUse)
+                _retryTimer.Start();
             return binding;
         }
 
@@ -55,6 +85,10 @@ namespace ScreenRecorder.Services
                 return;
 
             _store.Update(settings => settings.Shortcuts[binding.Id] = ShortcutSetting.FromGesture(binding.KeyGesture));
+
+            // The keys this shortcut just gave up may be the ones another one is waiting for.
+            // Later: this one takes its new keys only after telling about the change.
+            _retryTimer.Dispatcher.BeginInvoke(new Action(RetryKeysInUse));
         }
 
         public void Dispose()
@@ -62,6 +96,7 @@ namespace ScreenRecorder.Services
             if (_disposed)
                 return;
             _disposed = true;
+            _retryTimer.Stop();
 
             foreach (var shortcut in _shortcuts)
             {

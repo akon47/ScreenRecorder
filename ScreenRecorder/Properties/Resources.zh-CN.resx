@@ -296,10 +296,10 @@
     <value>按所选区域的大小缩放 GIF。缩小尺寸可明显减小文件体积。</value>
   </data>
   <data name="ShortcutInUse" xml:space="preserve">
-    <value>这组快捷键已被其他程序占用。</value>
+    <value>这组快捷键已被其他程序或其他快捷键占用。</value>
   </data>
   <data name="ShortcutSettingsHint" xml:space="preserve">
-    <value>单击输入框，再按下要使用的组合键。切换到其他软件后，快捷键仍然有效。</value>
+    <value>单击输入框，再按下功能键（如 F1）或包含 Ctrl、Alt、Win 的组合键。切换到其他软件后，快捷键仍然有效。</value>
   </data>
   <data name="SoftwareEncoder" xml:space="preserve">
     <value>软件编码（CPU）</value>
@@ -392,7 +392,7 @@
     <value>更新文件未通过验证，已取消安装。</value>
   </data>
   <data name="UpdateBusyRecording" xml:space="preserve">
-    <value>请先结束录制，再进行更新。</value>
+    <value>请先结束或取消录制，再进行更新。</value>
   </data>
   <data name="UpdateRetry" xml:space="preserve">
     <value>重试</value>
@@ -426,6 +426,15 @@
   </data>
   <data name="AudioCodecNone" xml:space="preserve">
     <value>不录声音</value>
+  </data>
+  <data name="AdvancedSettingsHint" xml:space="preserve">
+    <value>高级设置仅在展开时生效。收起后将按默认值录制，您的选择会保留。</value>
+  </data>
+  <data name="RecordingNotFinalized" xml:space="preserve">
+    <value>录制文件未能正常完成，可能不完整或无法播放。请检查磁盘剩余空间和保存位置。</value>
+  </data>
+  <data name="Display" xml:space="preserve">
+    <value>显示器</value>
   </data>
   <data name="AudioCodecAac" xml:space="preserve">
     <value>AAC（高级音频编码）</value>

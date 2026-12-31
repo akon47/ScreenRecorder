@@ -27,5 +27,8 @@ namespace ScreenRecorder.Encoder
         /// false when there is no previous picture or the index is not later than the last one.
         /// </summary>
         bool RepeatLastVideoFrame(long gridIndex);
+
+        /// <summary>True while pictures wait to be encoded: repeats that are only nice to have should be left out.</summary>
+        bool IsBehind { get; }
     }
 }

@@ -196,7 +196,7 @@ namespace ScreenRecorder
                     sp.GetRequiredService<IUpdateService>(),
                     sp.GetRequiredService<SettingsStore>().Settings,
                     sp.GetRequiredService<IDialogService>(),
-                    () => recording.IsIdle,
+                    () => recording.IsUnused,
                     recording,
                     sp.GetRequiredService<FileLog>(),
                     AppConstants.IsPortable);
@@ -208,6 +208,17 @@ namespace ScreenRecorder
             services.AddSingleton<MainWindow>();
 
             return services.BuildServiceProvider();
+        }
+
+        /// <summary>
+        /// Windows is signing out or shutting down, and may end this process as soon as it has
+        /// answered: finish the file and the settings before that.
+        /// </summary>
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+        {
+            _services?.GetService<RecordingService>()?.Stop();
+            _services?.GetService<SettingsStore>()?.Flush();
+            base.OnSessionEnding(e);
         }
 
         protected override void OnExit(ExitEventArgs e)

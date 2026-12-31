@@ -17,12 +17,18 @@
                             that key into the secret. Releases are signed with it from then
                             on; apps already know its public key and keep updating.
 
-  Replacing a key: create one under another -Name, ship a version that contains the new public
-  key - still signed with the OLD key - and only then switch the secret.
+  Replacing a key takes two releases, because installed copies accept only keys they were
+  built with, and a secret that was overwritten cannot be brought back:
+    1. Create the new key under another -Name AND another -SecretName (the script insists), and
+       ship a version that contains the new public key - still signed with the OLD key.
+    2. Once that version has had time to spread, let the release workflow take the new secret:
+       UPDATE_SIGNING_KEY: ${{ secrets.<the new name> }} in .github\workflows\release.yml.
+  -ReplaceNow overwrites the secret in use at once: only when no installed copy has to update.
   Needs the gh CLI, signed in with permission to write the repository's secrets.
 
     powershell -File Installers\new-update-key.ps1 -ReserveKeyFile D:\safe\screenrecorder-update-reserve.key
     powershell -File Installers\new-update-key.ps1 -PromoteReserve D:\safe\screenrecorder-update-reserve.key
+    powershell -File Installers\new-update-key.ps1 -Name 2030 -SecretName UPDATE_SIGNING_KEY_2030
 #>
 #Requires -Version 5
 param(
@@ -31,7 +37,8 @@ param(
   [string]$PromoteReserve,
   [Security.SecureString]$ReservePassword,
   [string]$SecretName = 'UPDATE_SIGNING_KEY',
-  [string]$Repository = 'akon47/ScreenRecorder'
+  [string]$Repository = 'akon47/ScreenRecorder',
+  [switch]$ReplaceNow
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
@@ -81,6 +88,11 @@ New-Item -ItemType Directory -Force $keysDir | Out-Null
 if ($Name -notmatch '^[A-Za-z0-9_-]+$') { throw 'A name may only contain letters, digits, - and _.' }
 $publicFile = Join-Path $keysDir "$Name.pub"
 if (Test-Path $publicFile) { throw "Already there: $publicFile  (give another -Name; an existing key is never overwritten)" }
+# Apps in use know the public keys that are there, and nothing else: signing with a new key
+# before they have learned it would cut them off, and the old private key would be gone.
+if ((Get-ChildItem $keysDir -Filter '*.pub') -and $SecretName -eq 'UPDATE_SIGNING_KEY' -and -not $ReplaceNow) {
+  throw "There is a signing key already, and installed copies trust only that one. Put the new key into another secret (-SecretName UPDATE_SIGNING_KEY_$($Name.Replace('-', '_'))) and switch over later - see 'Replacing a key' at the top of this script. Nothing was created."
+}
 if ($ReserveKeyFile -and (Test-Path $ReserveKeyFile)) { throw "Already there: $ReserveKeyFile" }
 
 # Ask for the reserve key's password before anything is created: stopping at the password

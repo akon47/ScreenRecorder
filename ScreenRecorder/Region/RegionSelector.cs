@@ -378,6 +378,13 @@ namespace ScreenRecorder.Region
             int pixelWidth = (int)Math.Round(highlight.Width * PixelScale) & ~1;
             int pixelHeight = (int)Math.Round(highlight.Height * PixelScale) & ~1;
 
+            // A window is recorded whole, also the part that is not on this monitor.
+            if (RegionSelectionMode == RegionSelectionMode.WindowRegion && !_selectedTargetBounds.IsEmpty)
+            {
+                pixelWidth = (int)_selectedTargetBounds.Width & ~1;
+                pixelHeight = (int)_selectedTargetBounds.Height & ~1;
+            }
+
             // A dragged area reports the size of the whole selection, not just this monitor's share.
             if (RegionSelectionMode == RegionSelectionMode.UserRegion && _session != null && !_session.Selection.IsEmpty)
             {
@@ -411,7 +418,10 @@ namespace ScreenRecorder.Region
 
         private Rect GetUserRegion()
         {
-            var selectorRegion = new Rect((int)Math.Min(_downPoint.X, _movePoint.X), (int)Math.Min(_downPoint.Y, _movePoint.Y), (int)Math.Abs(_downPoint.X - _movePoint.X), (int)Math.Abs(_downPoint.Y - _movePoint.Y));
+            var corner = new Point((int)Math.Max(_downPoint.X, _movePoint.X), (int)Math.Max(_downPoint.Y, _movePoint.Y));
+            if (_session != null)
+                corner = _session.ToCorner(corner);
+            var selectorRegion = new Rect(new Point((int)Math.Min(_downPoint.X, _movePoint.X), (int)Math.Min(_downPoint.Y, _movePoint.Y)), corner);
 
             // Clamped to the whole desktop (all monitors), not to the monitor the drag started on.
             Rect limit = _session != null && !_session.DesktopBounds.IsEmpty ? _session.DesktopBounds : _deviceBounds;

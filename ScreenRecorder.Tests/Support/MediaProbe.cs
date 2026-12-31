@@ -344,6 +344,19 @@ namespace ScreenRecorder.Tests.Support
             return onset;
         }
 
+        /// <summary>Decodes the audio stream and returns every sample of its first channel.</summary>
+        public static List<float> ReadFirstChannel(string path)
+        {
+            var result = new List<float>();
+            DecodeAudio(path, (samples, channels, planar, frame, timeSeconds, sampleRate) =>
+            {
+                float* data = (float*)frame->data[0];
+                for (int s = 0; s < samples; s++)
+                    result.Add(data[planar ? s : s * channels]);
+            });
+            return result;
+        }
+
         /// <summary>Decodes the audio stream and returns (rms, peak) over all samples, full scale = 1.</summary>
         public static (double Rms, double Peak) MeasureAudioLevel(string path)
         {

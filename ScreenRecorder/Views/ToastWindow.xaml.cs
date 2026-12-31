@@ -53,21 +53,22 @@ namespace ScreenRecorder.Views
         }
 
         /// <summary>Announces a new version; clicking runs <paramref name="onClick"/> (the update window).</summary>
-        public static void ShowUpdateAvailable(string version, Action onClick)
+        /// <param name="prepare">Runs on the window before it is shown, or null.</param>
+        public static void ShowUpdateAvailable(string version, Action onClick, Action<Window> prepare = null)
         {
             var toast = new ToastWindow(
                 string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.UpdateAvailableFormat, version),
                 Properties.Resources.UpdateClickToUpdate, null, onClick, UpdateLifetime);
             toast.UseUpdateIcon();
-            Replace(toast);
+            Replace(toast, prepare);
         }
 
         /// <summary>Tells that the app now runs <paramref name="version"/>.</summary>
-        public static void ShowUpdated(string version)
+        public static void ShowUpdated(string version, Action<Window> prepare = null)
         {
             Replace(new ToastWindow(
                 string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.UpdatedToFormat, version),
-                null, null, null, Lifetime));
+                null, null, null, Lifetime), prepare);
         }
 
         private void UseUpdateIcon()
@@ -76,15 +77,16 @@ namespace ScreenRecorder.Views
             IconText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
         }
 
-        private static void Replace(ToastWindow toast)
+        private static void Replace(ToastWindow toast, Action<Window> prepare)
         {
             _current?.Close();
             _current = toast;
+            prepare?.Invoke(toast);
             _current.Show();
         }
 
         /// <summary>Announces that <paramref name="filePath"/> was saved; clicking runs <paramref name="onClick"/>.</summary>
-        public static void ShowSaved(string filePath, Action onClick)
+        public static void ShowSaved(string filePath, Action onClick, Action<Window> prepare = null)
         {
             string size = null;
             try
@@ -95,7 +97,7 @@ namespace ScreenRecorder.Views
             {
             }
 
-            Replace(new ToastWindow(Path.GetFileName(filePath), size, onClick));
+            Replace(new ToastWindow(Path.GetFileName(filePath), size, onClick), prepare);
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -124,8 +126,13 @@ namespace ScreenRecorder.Views
         {
             base.OnContentRendered(e);
 
+            // Replaced by another notification before it was drawn once.
+            if (!ReferenceEquals(_current, this))
+                return;
+
             PlaceInCorner();
-            _timer.Start();
+            if (!IsMouseOver)
+                _timer.Start();
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

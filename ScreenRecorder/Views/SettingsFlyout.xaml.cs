@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using ScreenRecorder.Theming;
 using ScreenRecorder.ViewModels;
 
@@ -19,6 +20,7 @@ namespace ScreenRecorder.Views
         private readonly ICommand _openShortcutSettings;
         private bool _dialogOpen;
         private bool _closing;
+        private Window _anchor;
 
         public SettingsFlyout(SettingsViewModel viewModel, ICommand openShortcutSettings)
         {
@@ -42,6 +44,27 @@ namespace ScreenRecorder.Views
             Activate();
 
             // The height is only known once laid out (SizeToContent).
+            _anchor = anchor;
+            Place();
+        }
+
+        protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+        {
+            base.OnRenderSizeChanged(sizeInfo);
+
+            // "Advanced settings" makes it much taller: where it just fitted it may not any more.
+            if (_anchor != null && !_closing)
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(Place));
+        }
+
+        private void Place()
+        {
+            if (_closing)
+                return;
+
+            Window anchor = _anchor;
+            Rect anchorBounds = DesktopPlacement.GetBounds(anchor);
+            double gap = Gap * DesktopPlacement.GetScale(anchor);
             var screen = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(anchor).Handle);
             Rect place = DesktopPlacement.PlaceBelow(anchorBounds, DesktopPlacement.GetBounds(this).Size, gap,
                 DesktopPlacement.ToRect(screen.WorkingArea));
