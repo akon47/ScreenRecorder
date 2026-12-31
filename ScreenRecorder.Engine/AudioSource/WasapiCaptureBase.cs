@@ -324,9 +324,17 @@ namespace ScreenRecorder.AudioSource
 
         private void OnDeviceStateChanged(WasapiNotify.DeviceStateChange change)
         {
-            if (change.DeviceId == _trackedDeviceId)
+            if (IsOurDevice(change.DeviceId, _trackedDeviceId, _useDefaultDevice ? null : _deviceId))
                 Initialize();
         }
+
+        /// <summary>
+        /// Whether a change of <paramref name="changedId"/> concerns this capture: the device it
+        /// has open, or the one the user chose — also when that was never there so far, because
+        /// it is plugged in only after the recording began.
+        /// </summary>
+        internal static bool IsOurDevice(string changedId, string openedId, string chosenId)
+            => !string.IsNullOrEmpty(changedId) && (changedId == openedId || changedId == chosenId);
 
         /// <summary>Stops and disposes the current capture. Call under <c>_initGate</c> only.</summary>
         private void StopCapture()

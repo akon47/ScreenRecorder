@@ -12,7 +12,8 @@ namespace ScreenRecorder.Shortcut
     public sealed class ShortcutBinding : ObservableObject, IShortcut, IDisposable
     {
         private readonly ICommand _command;
-        private GlobalHotKey _hotKey;
+        private readonly Func<KeyGesture, Action, IHotKey> _register;
+        private IHotKey _hotKey;
         private KeyGesture _keyGesture;
 
         /// <summary>Stable identifier — the key this shortcut is stored under in the settings file.</summary>
@@ -24,7 +25,15 @@ namespace ScreenRecorder.Shortcut
         public KeyGesture DefaultKeyGesture { get; }
 
         public ShortcutBinding(string id, string displayName, ICommand command, KeyGesture defaultKeyGesture = null)
+            : this(id, displayName, command, defaultKeyGesture, null)
         {
+        }
+
+        /// <param name="register">Registers a hot key; null = with Windows (tests must not take real keys).</param>
+        internal ShortcutBinding(string id, string displayName, ICommand command, KeyGesture defaultKeyGesture,
+            Func<KeyGesture, Action, IHotKey> register)
+        {
+            _register = register ?? ((gesture, callback) => new GlobalHotKey(gesture, callback));
             Id = id ?? throw new ArgumentNullException(nameof(id));
             DisplayName = displayName;
             _command = command ?? throw new ArgumentNullException(nameof(command));
@@ -42,10 +51,28 @@ namespace ScreenRecorder.Shortcut
                 OnPropertyChanged(nameof(KeyGestureString));
                 OnPropertyChanged(nameof(Key));
                 OnPropertyChanged(nameof(Modifiers));
-
-                _hotKey?.Dispose();
-                _hotKey = value != null ? new GlobalHotKey(value, Invoke) : null;
+                Register();
             }
+        }
+
+        /// <summary>
+        /// The keys are assigned but another program - or another shortcut of this app - holds
+        /// them, so pressing them does not run this command.
+        /// </summary>
+        public bool IsInUse => _hotKey != null && !_hotKey.IsRegistered;
+
+        /// <summary>Tries again to get keys that were in use; whoever held them may be gone.</summary>
+        public void Retry()
+        {
+            if (IsInUse)
+                Register();
+        }
+
+        private void Register()
+        {
+            _hotKey?.Dispose();
+            _hotKey = _keyGesture != null ? _register(_keyGesture, Invoke) : null;
+            OnPropertyChanged(nameof(IsInUse));
         }
 
         public string KeyGestureString => KeyGestureFormatter.Format(_keyGesture);

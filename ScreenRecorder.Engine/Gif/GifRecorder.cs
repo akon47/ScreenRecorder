@@ -145,6 +145,9 @@ namespace ScreenRecorder.Gif
             return true;
         }
 
+        /// <summary>A repeat costs a GIF nothing, so none has to be left out.</summary>
+        public bool IsBehind => false;
+
         /// <summary>
         /// A GIF has no "repeat" frame: showing the last picture longer is just a later end
         /// time. The capture source calls this once at stop with the final grid index.

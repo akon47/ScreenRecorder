@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using MediaEncoder;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ScreenRecorder.Encoder;
+using ScreenRecorder.VideoSource;
 using ScreenRecorder.Tests.Support;
 
 namespace ScreenRecorder.Tests.Encoding
@@ -277,6 +278,76 @@ namespace ScreenRecorder.Tests.Encoding
             MediaProbe probe = ProbeFile(path);
             Assert.IsTrue(probe.DurationSeconds >= 5.0 - 1e-3 && probe.DurationSeconds <= 5.0 + 1.0 / fps + 1e-3,
                 $"video track duration is {probe.DurationSeconds:0.###} s; the last frame is at 5.000 s");
+        }
+
+        [TestMethod, Timeout(120_000)]
+        [DataRow("mp4")]
+        [DataRow("mov")]
+        public void Vfr_StillScreen_FileIsNotLongerThanTheRecording(string format)
+        {
+            // One keep-alive a second, stopped almost a second after the last one: the closing
+            // picture must not get the length of the gap before it.
+            const int fps = 30;
+            string path = PathFor("vfr-still." + format);
+            using var recorder = new Recorder(path, format, SoftwareVideo(fps, variableFrameRate: true), null);
+            recorder.Start();
+
+            for (int i = 0; i < 5; i++)
+                RecorderFeed.SubmitPattern(recorder, Width, Height, i * 30, i);
+            RecorderFeed.SubmitPattern(recorder, Width, Height, 149, 5);
+            recorder.Stop();
+
+            Assert.AreEqual(5.0, ProbeFile(path).DurationSeconds, 1.0 / fps + 1e-3);
+        }
+
+        /// <summary>Records 30 pictures a second on a 60 Hz grid the way the capture source does; returns the file size.</summary>
+        private long RecordHalfRateContent(long fillTicks)
+        {
+            const int fps = 60;
+            string path = PathFor($"half-rate-{fillTicks}.mkv");
+            var policy = new FrameEmissionPolicy(variableFrameRate: true, keepAliveTicks: fps, fillTicks);
+            using var recorder = new Recorder(path, "matroska", SoftwareVideo(fps, variableFrameRate: true, bitrate: 2_000_000), null);
+            recorder.Start();
+            for (long k = 0; k < 4 * fps; k++)
+            {
+                switch (policy.Decide(k, hasNewContent: k % 2 == 0))
+                {
+                    case FrameAction.EncodeNew:
+                        RecorderFeed.SubmitGrain(recorder, Width, Height, k, (int)k, amplitude: 60);
+                        policy.MarkPicture(k);
+                        break;
+                    case FrameAction.RepeatLast:
+                        RecorderFeed.Repeat(recorder, k);
+                        policy.MarkEmitted(k);
+                        break;
+                }
+            }
+
+            recorder.Stop();
+            Assert.IsTrue(recorder.CompletedSuccessfully);
+            return new System.IO.FileInfo(path).Length;
+        }
+
+        [TestMethod, Timeout(120_000)]
+        public void Vfr_ContentBelowTheGridRate_GetsItsBitrate()
+        {
+            // The yardstick: the same pictures at a fixed 30 frames a second.
+            string path = PathFor("fixed.mkv");
+            using (var recorder = new Recorder(path, "matroska", SoftwareVideo(30, bitrate: 2_000_000), null))
+            {
+                recorder.Start();
+                for (int i = 0; i < 120; i++)
+                    RecorderFeed.SubmitGrain(recorder, Width, Height, i, i * 2, amplitude: 60);
+                recorder.Stop();
+            }
+
+            long nominal = new System.IO.FileInfo(path).Length;
+            long bare = RecordHalfRateContent(fillTicks: 0);
+            long filled = RecordHalfRateContent(fillTicks: 6);
+            TestContext.WriteLine($"fixed rate {nominal}, without filling {bare}, with {filled}");
+
+            Assert.AreEqual(nominal, filled, nominal * 0.15, "not the size of the same content at a fixed rate");
+            Assert.IsTrue(bare < nominal * 0.7, $"without filling already {bare} of {nominal}: this test shows nothing");
         }
 
         [TestMethod, Timeout(120_000)]

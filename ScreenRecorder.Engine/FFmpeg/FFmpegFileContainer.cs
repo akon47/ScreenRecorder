@@ -199,6 +199,9 @@ namespace MediaEncoder
             }
         }
 
+        /// <summary>Why <see cref="Complete"/> could not finalize the file, or null.</summary>
+        public string CompletionError { get; private set; }
+
         /// <summary>Packets handed to the muxer so far (0 = the recording is empty).</summary>
         public long PacketsWritten => _packetsWritten;
 
@@ -245,6 +248,12 @@ namespace MediaEncoder
             pkt->dts = ffmpeg.av_rescale_q(packet.DecodingTimeStamp, _vCtx->time_base, _vStream->time_base);
             if (packet.IsKeyFrame)
                 pkt->flags |= ffmpeg.AV_PKT_FLAG_KEY;
+
+            // One tick. Without it the MP4 muxer gives the last picture the length of the gap
+            // before it - up to a second (the keep-alive) that was never recorded. All other
+            // lengths follow from the next picture's time.
+            if (_movFamily)
+                pkt->duration = ffmpeg.av_rescale_q(1, _vCtx->time_base, _vStream->time_base);
 
             // The data is not reference-counted: av_interleaved_write_frame copies what it keeps.
             int result = ffmpeg.av_interleaved_write_frame(_fmt, pkt);
@@ -309,6 +318,8 @@ namespace MediaEncoder
             _finalSize = CurrentFileSize();
             _completed = true;
             _completedOk = flush >= 0 && trailer >= 0 && _packetsWritten > 0;
+            if (flush < 0 || trailer < 0)
+                CompletionError = $"The file could not be finalized: {FFmpegHelper.GetErrorString(flush < 0 ? flush : trailer)}";
             return _completedOk;
         }
 

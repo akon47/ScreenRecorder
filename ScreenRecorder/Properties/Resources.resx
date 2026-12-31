@@ -355,10 +355,10 @@
     <value>GIF size relative to the selected area. A smaller size gives a much smaller file.</value>
   </data>
   <data name="ShortcutInUse" xml:space="preserve">
-    <value>This key combination is already used by another program.</value>
+    <value>These keys are already used by another program or another shortcut.</value>
   </data>
   <data name="ShortcutSettingsHint" xml:space="preserve">
-    <value>Click a box and press the keys. Shortcuts work even when another app has focus.</value>
+    <value>Click a box and press the keys: a function key, or a combination with Ctrl, Alt or Win. Shortcuts work even when another app has focus.</value>
   </data>
   <data name="SoftwareEncoder" xml:space="preserve">
     <value>Software (CPU)</value>
@@ -485,6 +485,12 @@
   </data>
   <data name="AudioCodecNone" xml:space="preserve">
     <value>No Audio</value>
+  </data>
+  <data name="AdvancedSettingsHint" xml:space="preserve">
+    <value>Advanced settings are used only while this section is open. Closing it goes back to the defaults; your choices are kept.</value>
+  </data>
+  <data name="RecordingNotFinalized" xml:space="preserve">
+    <value>The recording could not be finished properly. The file may be incomplete or not play. Check the free disk space and the recording path.</value>
   </data>
   <data name="AudioCodecAac" xml:space="preserve">
     <value>AAC (Advanced Audio Coding)</value>

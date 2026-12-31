@@ -70,6 +70,13 @@ namespace ScreenRecorder.Views
                 | NativeMethods.WS_EX_TRANSPARENT | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW));
         }
 
+        /// <summary>Above every other topmost window (menus, tooltips): being topmost only keeps it above ordinary ones.</summary>
+        private void BringToTop()
+        {
+            NativeMethods.SetWindowPos(new WindowInteropHelper(this).Handle, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0,
+                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+        }
+
         /// <summary>Plays the ring centered on <paramref name="center"/> (desktop pixels).</summary>
         public void Play(Point center, bool rightButton)
         {
@@ -82,8 +89,12 @@ namespace ScreenRecorder.Views
             if (!IsVisible)
                 Show();
 
+            BringToTop();
             var grow = new DoubleAnimation(0.3, 1.0, AnimationDuration) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
             var fade = new DoubleAnimation(0.95, 0.0, AnimationDuration) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
+
+            // The menu a click opens appears only after the ring, on top of it.
+            fade.CurrentTimeInvalidated += (s, e) => BringToTop();
 
             _scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
             _scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);

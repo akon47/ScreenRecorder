@@ -55,6 +55,14 @@ namespace ScreenRecorder.Services
 
     public sealed class DialogService : IDialogService
     {
+        private readonly CaptureExclusionService _exclusion;
+
+        /// <param name="exclusion">Keeps these windows out of a recording that runs, or begins while one is open.</param>
+        public DialogService(CaptureExclusionService exclusion)
+        {
+            _exclusion = exclusion ?? throw new ArgumentNullException(nameof(exclusion));
+        }
+
         private static Window Owner
         {
             get
@@ -66,7 +74,7 @@ namespace ScreenRecorder.Services
 
         public void ShowError(string message)
         {
-            MessageDialog.Show(Owner, message);
+            MessageDialog.Show(Owner, message, _exclusion.Register);
         }
 
         public string PickFolder(string description, string initialPath)
@@ -96,6 +104,7 @@ namespace ScreenRecorder.Services
             try
             {
                 var window = new ShortcutEditorWindow(shortcuts) { Owner = Owner };
+                _exclusion.Register(window);
                 window.ShowDialog();
             }
             finally
@@ -123,7 +132,7 @@ namespace ScreenRecorder.Services
         {
             try
             {
-                ToastWindow.ShowSaved(filePath, () => OpenFolder(Path.GetDirectoryName(filePath), filePath));
+                ToastWindow.ShowSaved(filePath, () => OpenFolder(Path.GetDirectoryName(filePath), filePath), _exclusion.Register);
             }
             catch
             {
@@ -134,7 +143,7 @@ namespace ScreenRecorder.Services
         {
             try
             {
-                ToastWindow.ShowUpdateAvailable(version, onClick);
+                ToastWindow.ShowUpdateAvailable(version, onClick, _exclusion.Register);
             }
             catch
             {
@@ -145,7 +154,7 @@ namespace ScreenRecorder.Services
         {
             try
             {
-                ToastWindow.ShowUpdated(version);
+                ToastWindow.ShowUpdated(version, _exclusion.Register);
             }
             catch
             {
@@ -165,6 +174,7 @@ namespace ScreenRecorder.Services
             var window = new UpdateWindow(viewModel);
             window.Closed += (s, e) => _updateWindow = null;
             _updateWindow = window;
+            _exclusion.Register(window);
             window.Show();
             window.Activate();
 

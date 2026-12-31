@@ -61,6 +61,17 @@ namespace ScreenRecorder.Theming
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 
+        public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+
+        public delegate bool EnumWindowProc(IntPtr hwnd, IntPtr param);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool EnumThreadWindows(uint threadId, EnumWindowProc callback, IntPtr param);
+
+        [DllImport("kernel32.dll")]
+        public static extern uint GetCurrentThreadId();
+
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT
         {

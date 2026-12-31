@@ -7,11 +7,15 @@ namespace MediaEncoder
     public static class MediaFormat
     {
         /// <summary>
-        /// Whether <paramref name="format"/> can hold <paramref name="codec"/>. H.264 and H.265
-        /// go everywhere; AV1 only into the containers with a settled, widely played mapping.
+        /// Whether <paramref name="format"/> can hold <paramref name="codec"/>. H.264 goes
+        /// everywhere; H.265 everywhere but into AVI, which has no code for it (nothing can read
+        /// such a file); AV1 only into the containers with a settled, widely played mapping.
         /// </summary>
         public static bool SupportsVideoCodec(string format, VideoCodec codec)
         {
+            if (codec == VideoCodec.H265 || codec == VideoCodec.Hevc)
+                return format != "avi";
+
             if (codec != VideoCodec.Av1)
                 return true;
 

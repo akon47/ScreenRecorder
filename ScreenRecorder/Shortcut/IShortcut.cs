@@ -13,5 +13,8 @@ namespace ScreenRecorder.Shortcut
         ModifierKeys Modifiers { get; }
 
         KeyGesture DefaultKeyGesture { get; }
+
+        /// <summary>The keys are assigned but do nothing: something else holds them.</summary>
+        bool IsInUse { get; }
     }
 }

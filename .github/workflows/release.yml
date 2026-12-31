@@ -33,7 +33,7 @@ jobs:
         run: |
           dotnet test ScreenRecorder.Tests/ScreenRecorder.Tests.csproj -c Release --filter "TestCategory!=Hardware"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet test ScreenRecorder.App.Tests/ScreenRecorder.App.Tests.csproj -c Release
+          dotnet test ScreenRecorder.App.Tests/ScreenRecorder.App.Tests.csproj -c Release --filter "TestCategory!=Hardware"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install NSIS

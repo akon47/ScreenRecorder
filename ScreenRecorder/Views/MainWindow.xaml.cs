@@ -42,10 +42,6 @@ namespace ScreenRecorder.Views
             DataContext = viewModel;
 
             exclusion.Register(this);
-
-            // No tooltips while recording: they are separate popup windows and would end up
-            // in the picture.
-            AddHandler(ToolTipOpeningEvent, new ToolTipEventHandler(OnToolTipOpening));
         }
 
         #region Position
@@ -219,12 +215,6 @@ namespace ScreenRecorder.Views
         }
 
         #endregion
-
-        private void OnToolTipOpening(object sender, ToolTipEventArgs e)
-        {
-            if (_viewModel.Recording.IsRecording && _exclusion.IsActive)
-                e.Handled = true;
-        }
 
         #region Notification area
 

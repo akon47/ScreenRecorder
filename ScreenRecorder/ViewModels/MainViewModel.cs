@@ -132,7 +132,11 @@ namespace ScreenRecorder.ViewModels
         }
 
         [RelayCommand]
-        private void OpenShortcutSettings() => _dialogs.ShowShortcutEditor(_shortcuts.Shortcuts);
+        private void OpenShortcutSettings()
+        {
+            _shortcuts.RetryKeysInUse(); // the editor shows which keys are taken: as of now
+            _dialogs.ShowShortcutEditor(_shortcuts.Shortcuts);
+        }
 
         #endregion
 

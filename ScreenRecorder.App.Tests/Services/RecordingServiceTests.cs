@@ -231,6 +231,108 @@ namespace ScreenRecorder.AppTests.Services
             });
         }
 
+        // No such display: should this ever reach the engine, nothing real is recorded.
+        private static RegionSelectionResult PickedWindow(IntPtr window)
+        {
+            var area = new Rect(0, 0, 640, 480);
+            return new RegionSelectionResult("display", area, area, window, RegionSelectionMode.WindowRegion);
+        }
+
+        [TestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        public void PickedWindow_GoneBeforeTheRecordingStarts_IsNotReplacedByTheScreenBehindIt(int delaySeconds)
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                settings.RecordDelay = delaySeconds;
+                dialogs.Selection = PickedWindow(new IntPtr(0x7FFFFFF0)); // closed since it was picked
+
+                Task start = service.StartAsync(CaptureTarget.UserSelection);
+                Assert.IsTrue(start.Wait(TimeSpan.FromSeconds(10)));
+
+                CollectionAssert.AreEqual(new[] { Strings.WindowNotAvailable }, dialogs.Errors);
+                AssertNothingRecorded(service, temp);
+            });
+        }
+
+        [TestMethod]
+        public void PickedWindow_Minimized_TellsTheUser()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                // Created minimized and off-screen, never activated.
+                var window = new Window
+                {
+                    WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false,
+                    WindowState = WindowState.Minimized, Left = -30000, Top = -30000, Width = 400, Height = 300,
+                };
+                window.Show();
+                try
+                {
+                    dialogs.Selection = PickedWindow(new System.Windows.Interop.WindowInteropHelper(window).Handle);
+                    service.StartAsync(CaptureTarget.UserSelection).Wait();
+
+                    CollectionAssert.AreEqual(new[] { Strings.WindowNotAvailable }, dialogs.Errors);
+                    AssertNothingRecorded(service, temp);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+
+        [TestMethod]
+        public void WhilePicking_TheAppIsInUse_AndSaysSoWhenThatEnds()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                var told = new List<bool>();
+                service.PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == nameof(RecordingService.IsUnused))
+                        told.Add(service.IsUnused);
+                };
+                bool whilePicking = true;
+                dialogs.WhilePicking = () => whilePicking = service.IsUnused;
+
+                Assert.IsTrue(service.IsUnused);
+                service.StartAsync(CaptureTarget.UserSelection).Wait();
+
+                Assert.IsFalse(whilePicking, "an update could be announced, or installed, over the picker");
+                CollectionAssert.AreEqual(new[] { false, true }, told);
+            });
+        }
+
+        [TestMethod]
+        public void App_AsksTheUpdaterToWaitForThePicker()
+        {
+            string source = File.ReadAllText(Path.Combine(RepositoryPaths.AppProject, "App.xaml.cs"));
+            StringAssert.Contains(source, "() => recording.IsUnused");
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void FinishedRecording_IsAnnouncedAsSaved_OnlyWhenItIs(bool completed)
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                string file = temp.File("a.mp4");
+                File.WriteAllText(file, "x");
+                int saved = 0;
+                service.RecordingSaved += (s, e) => saved++;
+
+                service.FinishRecording(file, completed);
+                StaRunner.PumpUntilIdle();
+
+                Assert.AreEqual(completed ? 1 : 0, saved);
+                CollectionAssert.AreEqual(completed ? Array.Empty<string>() : new[] { Strings.RecordingNotFinalized }, dialogs.Errors);
+                Assert.AreEqual(file, service.LastSavedFile, "the folder of what there is can still be opened");
+            });
+        }
+
         [TestMethod]
         public void StartGif_AlwaysAsksForAnArea_EvenWhenADisplayIsConfigured()
         {

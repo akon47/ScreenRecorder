@@ -70,6 +70,24 @@ namespace ScreenRecorder.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Advanced settings are used only while this section is open. Closing it goes back to the defaults; your choices are kept..
+        /// </summary>
+        public static string AdvancedSettingsHint {
+            get {
+                return ResourceManager.GetString("AdvancedSettingsHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The recording could not be finished properly. The file may be incomplete or not play. Check the free disk space and the recording path..
+        /// </summary>
+        public static string RecordingNotFinalized {
+            get {
+                return ResourceManager.GetString("RecordingNotFinalized", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Browse.
         /// </summary>
         public static string Browse {

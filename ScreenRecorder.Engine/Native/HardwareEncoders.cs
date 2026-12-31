@@ -74,6 +74,15 @@ namespace MediaEncoder
             return HwAccel.Software;
         }
 
+        /// <summary>
+        /// False for pictures a hardware encoder must not be opened with. AMD's H.265 encoder
+        /// opens at a width of 128 but then never finishes: the recording cannot be stopped,
+        /// and the graphics driver goes down with it. 130 worked; the limit keeps a distance,
+        /// because drivers differ and the failure is not one to run into.
+        /// </summary>
+        public static bool IsSafeSize(VideoCodec codec, HwAccel backend, int width, int height)
+            => backend != HwAccel.Amf || Normalize(codec) != VideoCodec.Hevc || (width >= 160 && height >= 128);
+
         private static VideoCodec Normalize(VideoCodec codec) => codec == VideoCodec.H265 ? VideoCodec.Hevc : codec;
 
         private static bool[,] Table()

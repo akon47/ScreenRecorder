@@ -26,6 +26,12 @@ namespace ScreenRecorder.VideoSource
 
         /// <summary>Rectangle of the output picture this layer fills (output pixels).</summary>
         public RawRect Area;
+
+        /// <summary>
+        /// Size the captured content may grow to without the capture buffers being rebuilt
+        /// (a window can be resized while it is recorded); empty = the item's size.
+        /// </summary>
+        public Windows.Graphics.SizeInt32 Room;
     }
 
     /// <summary>Output pixel layout of the frames a <see cref="ScreenVideoSource"/> produces.</summary>
@@ -104,11 +110,16 @@ namespace ScreenRecorder.VideoSource
         /// (bounds sample durations in video files). 0 = never (GIF: a still picture is just a
         /// longer delay).
         /// </param>
+        /// <param name="fillSeconds">
+        /// Variable frame rate only: gaps up to this long after a new picture are filled with
+        /// repeats, so that a bitrate is really spent on moving content (see
+        /// <see cref="FrameEmissionPolicy"/>). 0 = never.
+        /// </param>
         internal ScreenVideoSource(
             Direct3D11Device device, IReadOnlyList<CaptureLayer> layers, int outWidth, int outHeight, CaptureOutputFormat outputFormat,
             bool drawCursor, bool showBorder,
             int fpsNumerator, int fpsDenominator, bool variableFrameRate, double keepAliveSeconds,
-            IVideoFrameSink sink, Recorder gpuRecorder = null, SharedNv12Ring ring = null)
+            IVideoFrameSink sink, Recorder gpuRecorder = null, SharedNv12Ring ring = null, double fillSeconds = 0)
         {
             _device = device ?? throw new ArgumentNullException(nameof(device));
             _sink = sink ?? throw new ArgumentNullException(nameof(sink));
@@ -124,7 +135,7 @@ namespace ScreenRecorder.VideoSource
 
             double fps = (double)fpsNumerator / fpsDenominator;
             long keepAliveTicks = keepAliveSeconds > 0 ? Math.Max(1, (long)Math.Round(fps * keepAliveSeconds)) : long.MaxValue;
-            _policy = new FrameEmissionPolicy(variableFrameRate, keepAliveTicks);
+            _policy = new FrameEmissionPolicy(variableFrameRate, keepAliveTicks, (long)Math.Round(fps * fillSeconds));
 
             Format format = outputFormat == CaptureOutputFormat.Bgra ? Format.B8G8R8A8_UNorm : Format.NV12;
             _layers = new LayerState[layers.Count];
@@ -134,8 +145,9 @@ namespace ScreenRecorder.VideoSource
                 {
                     var state = new LayerState { Layer = layers[i] };
                     _layers[i] = state;
-                    state.Capture = new WgcCapture(device, layers[i].Item, drawCursor, showBorder);
+                    state.Capture = new WgcCapture(device, layers[i].Item, drawCursor, showBorder, layers[i].Room);
                     state.Capture.Closed += OnCaptureClosed;
+                    state.Capture.Failed += OnFault;
                     state.Converter = new FrameConverter(device.Device, device.Context, outWidth, outHeight, format);
                 }
             }
@@ -214,10 +226,10 @@ namespace ScreenRecorder.VideoSource
                         Repeat(i);
                 }
 
-                FrameAction action = _policy.Decide(k, HasNewContent());
+                FrameAction action = _policy.Decide(k, HasNewContent(), _sink.IsBehind);
 
                 if (action == FrameAction.EncodeNew && !EncodeNew(k))
-                    action = _policy.Decide(k, hasNewContent: false);
+                    action = _policy.Decide(k, hasNewContent: false, _sink.IsBehind);
 
                 if (action == FrameAction.RepeatLast)
                     Repeat(k);
@@ -329,14 +341,15 @@ namespace ScreenRecorder.VideoSource
                     layer.Converter.ClearInputViews();
                 }
 
-                if (!layer.Capture.TryLockLatest(out nint texture, out int width, out int height, out long serial))
+                if (!layer.Capture.TryLockLatest(out CapturedPicture picture))
                     return false;
 
                 try
                 {
-                    layer.ConsumedSerial = serial;
-                    RawRect source = SourceRect(layer.Layer, width, height);
-                    layer.Converter.Blit(texture, width, height, source, layer.Layer.Area, fillOutput: i == 0, destination);
+                    layer.ConsumedSerial = picture.Serial;
+                    RawRect source = SourceRect(layer.Layer, picture.Width, picture.Height);
+                    layer.Converter.Blit(picture.Texture, picture.TextureWidth, picture.TextureHeight,
+                        source, layer.Layer.Area, fillOutput: i == 0, destination);
                 }
                 finally
                 {
@@ -411,7 +424,7 @@ namespace ScreenRecorder.VideoSource
                 }
             }
 
-            _policy.MarkEmitted(k);
+            _policy.MarkPicture(k);
         }
 
         private void Repeat(long index)
@@ -495,6 +508,7 @@ namespace ScreenRecorder.VideoSource
                 if (layer.Capture != null)
                 {
                     layer.Capture.Closed -= OnCaptureClosed;
+                    layer.Capture.Failed -= OnFault;
                     try { layer.Capture.Dispose(); } catch { }
                 }
 

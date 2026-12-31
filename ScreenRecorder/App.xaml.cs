@@ -196,7 +196,7 @@ namespace ScreenRecorder
                     sp.GetRequiredService<IUpdateService>(),
                     sp.GetRequiredService<SettingsStore>().Settings,
                     sp.GetRequiredService<IDialogService>(),
-                    () => recording.IsIdle,
+                    () => recording.IsUnused,
                     recording,
                     sp.GetRequiredService<FileLog>(),
                     AppConstants.IsPortable);

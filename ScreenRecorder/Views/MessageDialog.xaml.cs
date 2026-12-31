@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 
 namespace ScreenRecorder.Views
@@ -12,9 +13,11 @@ namespace ScreenRecorder.Views
         }
 
         /// <summary>Shows <paramref name="message"/> and waits for OK. <paramref name="owner"/> may be null.</summary>
-        public static void Show(Window owner, string message)
+        /// <param name="prepare">Runs on the window before it is shown, or null.</param>
+        public static void Show(Window owner, string message, Action<Window> prepare = null)
         {
             var dialog = new MessageDialog(message);
+            prepare?.Invoke(dialog);
             if (owner != null)
             {
                 dialog.Owner = owner;

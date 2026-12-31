@@ -7,6 +7,7 @@ using MediaEncoder;
 using ScreenRecorder.Encoder;
 using ScreenRecorder.Models;
 using ScreenRecorder.Region;
+using ScreenRecorder.Shortcut;
 
 namespace ScreenRecorder.Services
 {
@@ -28,14 +29,14 @@ namespace ScreenRecorder.Services
         /// <summary>The gesture, or null for "no shortcut" / a combination WPF does not accept.</summary>
         public KeyGesture ToGesture()
         {
-            if (Key == Key.None)
+            if (!ShortcutKeys.IsRealKey(Key))
                 return null;
 
             try
             {
                 return new KeyGesture(Key, Modifiers);
             }
-            catch (NotSupportedException)
+            catch (Exception ex) when (ex is NotSupportedException || ex is System.ComponentModel.InvalidEnumArgumentException)
             {
                 return null;
             }

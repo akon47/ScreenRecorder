@@ -115,23 +115,21 @@ namespace ScreenRecorder.ViewModels
             }
 
             VideoCodecs = codecs;
-
-            // The stored choice may not be offered any more (other file format, other PC).
-            if (codecs.Count > 0 && !codecs.Any(c => c.Value == Settings.VideoCodec))
-                Settings.VideoCodec = VideoCodec.H264;
-            else
-                OnPropertyChanged(nameof(SelectedVideoCodec));
-
+            OnPropertyChanged(nameof(SelectedVideoCodec));
             OnPropertyChanged(nameof(ShowSoftwareEncoderWarning));
         }
 
         /// <summary>
         /// The selected codec. Goes through the view model (not straight to the settings) so
-        /// the selection survives the list being rebuilt.
+        /// the selection survives the list being rebuilt. A stored choice that is not offered
+        /// right now (encoders not probed yet, another file format, another PC) shows as the
+        /// codec used in its place, but stays stored: it applies again once it is offered.
         /// </summary>
         public VideoCodec SelectedVideoCodec
         {
-            get => Settings.VideoCodec;
+            get => VideoCodecs.Any(c => c.Value == Settings.VideoCodec)
+                ? Settings.VideoCodec
+                : RecordingRequestBuilder.DefaultVideoCodec;
             set
             {
                 if (VideoCodecs.Any(c => c.Value == value))
@@ -173,6 +171,34 @@ namespace ScreenRecorder.ViewModels
             var systemDefault = new AudioDeviceInfo(string.Empty, Properties.Resources.DefaultDevice);
             AudioOutputDevices = new[] { systemDefault }.Concat(AudioDevices.GetOutputDevices()).ToArray();
             AudioInputDevices = new[] { systemDefault }.Concat(AudioDevices.GetInputDevices()).ToArray();
+            OnPropertyChanged(nameof(SelectedSystemAudioDevice));
+            OnPropertyChanged(nameof(SelectedMicrophoneDevice));
+        }
+
+        /// <summary>
+        /// The selected playback device. Like <see cref="SelectedVideoCodec"/> not bound to the
+        /// settings directly: a list control writes null whenever its list is replaced - even
+        /// one in a flyout that was closed long ago - and that must not wipe the choice.
+        /// </summary>
+        public string SelectedSystemAudioDevice
+        {
+            get => Settings.SystemAudioDevice;
+            set
+            {
+                if (value != null)
+                    Settings.SystemAudioDevice = value;
+            }
+        }
+
+        /// <summary>The selected recording device; see <see cref="SelectedSystemAudioDevice"/>.</summary>
+        public string SelectedMicrophoneDevice
+        {
+            get => Settings.MicrophoneDevice;
+            set
+            {
+                if (value != null)
+                    Settings.MicrophoneDevice = value;
+            }
         }
 
         /// <summary>
@@ -202,7 +228,8 @@ namespace ScreenRecorder.ViewModels
         public bool ShowSoftwareEncoderWarning
             => Recording.IsHardwareDetected
                && !IsAudioOnly
-               && !HardwareEncoders.IsAvailable(RecordingRequestBuilder.EffectiveVideoCodec(Settings));
+               && !HardwareEncoders.IsAvailable(RecordingRequestBuilder.EffectiveVideoCodec(
+                   Settings, av1Usable: HardwareEncoders.IsAvailable(VideoCodec.Av1)));
 
         [RelayCommand]
         private void BrowseRecordDirectory()
@@ -227,6 +254,12 @@ namespace ScreenRecorder.ViewModels
                     break;
                 case nameof(AppSettings.RecordFormat):
                     RefreshVideoCodecs();
+                    break;
+                case nameof(AppSettings.SystemAudioDevice):
+                    OnPropertyChanged(nameof(SelectedSystemAudioDevice));
+                    break;
+                case nameof(AppSettings.MicrophoneDevice):
+                    OnPropertyChanged(nameof(SelectedMicrophoneDevice));
                     break;
                 case nameof(AppSettings.VideoCodec):
                     OnPropertyChanged(nameof(SelectedVideoCodec));

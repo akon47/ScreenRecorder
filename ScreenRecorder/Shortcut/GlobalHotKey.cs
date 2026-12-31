@@ -6,11 +6,18 @@ using System.Windows.Input;
 
 namespace ScreenRecorder.Shortcut
 {
+    /// <summary>A registered (or refused) system-wide hot key; disposing gives the keys back.</summary>
+    public interface IHotKey : IDisposable
+    {
+        /// <summary>False when something else already holds this key combination.</summary>
+        bool IsRegistered { get; }
+    }
+
     /// <summary>
     /// One system-wide hot key (RegisterHotKey) that invokes a callback on the UI thread.
     /// Disposing unregisters it.
     /// </summary>
-    public sealed class GlobalHotKey : IDisposable
+    public sealed class GlobalHotKey : IHotKey
     {
         /// <summary>
         /// While true, hot keys are not acted on — set while the shortcut editor is open so the

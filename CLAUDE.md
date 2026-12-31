@@ -28,7 +28,8 @@ Toolbar rules that came out of use:
 - **Per-recording choices sit on the toolbar, set-once choices in the flyout.** The microphone
   is a toolbar toggle (visible but locked while recording); the flyout's on/off options are
   grouped by what they affect (Audio / Picture); "Advanced settings" is a view switch at the
-  bottom, not an option among the others.
+  bottom, not an option among the others — and its values apply only while it is open, which a
+  line under it says.
 - **A pick can wait for its start** ("Record right away" off → `RecordingState.Armed`): the
   picker closes and the desktop is usable again, the target's border is on screen in the
   accent color (red only once it records), and the toolbar's own buttons take over — record
@@ -187,7 +188,9 @@ sound that begins after silence comes out whole instead of in pieces.
 - *Automatic* (`FrameRate == 0`, the default) = VFR on the same grid: a tick encodes only when
   the capture delivered a new picture; an unchanged screen is kept alive with one repeat per
   second; the last frame is emitted at stop so the duration is right. The grid rate comes from
-  the monitor's refresh rate (`AutoFrameRate`).
+  the monitor's refresh rate (`AutoFrameRate`). In "Bitrate" mode the ticks shortly after a new
+  picture (0.1 s) are filled with repeats: the encoders spread the bitrate over the grid rate, so
+  30 pictures a second on a 60 Hz grid got half of it. Left out while the encoder is behind.
 
 **Hot path = no allocations, no per-frame COM wrappers.** WGC frames are read through raw
 vtable calls, buffers come from `UnmanagedBufferPool`, hand-over goes through bounded
@@ -204,7 +207,8 @@ encoder) and the app shows which encoder is really in use.
 events and end the recording with a finalized file; they never take the process down. What was
 contained is written down: every fall-back, device failure and interruption goes to
 `IEngineLog` (a few lines per recording, never per frame; file names without their folders —
-logs get posted in public issues).
+logs get posted in public issues). A file that could not be finalized is reported as an error,
+never announced as "saved".
 
 **Files.** MP4 / MOV are written *hybrid fragmented* (playable after a crash, regular MP4 once
 finalized) and every completed fragment is flushed to disk; other containers are flushed once a
@@ -213,7 +217,7 @@ second. A recording that never got a packet is deleted instead of leaving a stub
 ## Feature checklist (must survive any rewrite)
 
 Video H.264 / H.265 / AV1 · hardware encode NVENC, Quick Sync, AMF with software fallback ·
-containers mp4, mkv, mov, ts, avi · audio AAC / MP3, audio-only m4a / mp3 · frame rate Auto +
+containers mp4, mkv, mov, ts, avi (AVI: H.264 only) · audio AAC / MP3, audio-only m4a / mp3 · frame rate Auto +
 15/24/25/30/48/50/60/120/144 · bitrate or constant-quality rate control · capture **display /
 all displays / area (may span monitors) / window (as itself; picked on screen or from the
 list of open windows in the menu)** · cursor toggle · own windows
@@ -298,7 +302,18 @@ NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
   sync the fork by hand), then re-run only the failed job.
 - **Minimized windows cannot be captured** (Windows delivers no frames for them): they are
   left out of the window list, and a window minimized while it is recorded freezes on its
-  last picture. A window that is closed ends the recording with a message.
+  last picture. A window that is closed ends the recording with a message. A picked window is
+  looked up again right before the engine starts: gone, hidden or minimized means a message,
+  never a recording of whatever is on the screen in its place.
+- **Tooltips and menus are windows of their own** and are kept out of recordings by
+  `CaptureExclusionService` when they open; a new toast or dialog has to be registered there
+  (`DialogService`). The click ring is the exception: it has to be recorded.
+- **List controls write null through a two-way binding when their list is replaced**, even in a
+  flyout closed long ago. Bind such a selection to a view model property that ignores null
+  (`SelectedSystemAudioDevice`), and never overwrite a stored choice because it is not offered
+  at the moment (`SelectedVideoCodec`).
+- **AMD's H.265 encoder hangs on very narrow pictures** (128 px) and takes the graphics driver
+  with it: `HardwareEncoders.IsSafeSize` keeps such sizes in software. Never try it on hardware.
 - **winget / installer.** The installer must support silent install (`/S`), keep the ARP values
   `DisplayName=ScreenRecorder`, `Publisher=kimhwan`, and remove the legacy MSI
   (`{EF13AAC9-A649-43B9-9215-11278B23B107}`) in `.onInit`; the manifest carries
@@ -331,7 +346,9 @@ waits for the app, shows only its progress page, and starts the app again.
   the private key goes straight into the repository secret `UPDATE_SIGNING_KEY` and exists
   nowhere else — lose it and installed copies cannot update, hence the optional reserve key
   (`-ReserveKeyFile`). A key is replaced by first shipping a version that also knows the new
-  public key, signed with the old one. Without any `.pub` file the build offers no updates
+  public key, signed with the old one — so the new private key goes into another secret
+  (`-SecretName`; the script refuses to overwrite the one in use) until `release.yml` is switched
+  over to it. Without any `.pub` file the build offers no updates
   (`IUpdateService.IsSupported`) and the workflow signs nothing.
 - **Nothing is installed while a recording is under way** — checked before the download and
   again before the installer is started (the shortcuts work whatever window is open).

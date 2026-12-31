@@ -255,6 +255,49 @@ namespace ScreenRecorder.AppTests.Settings
         }
 
         [TestMethod]
+        public void Store_FileOpenInAnotherProgram_IsReadAllTheSame()
+        {
+            using var temp = new TempDirectory();
+            SettingsStore.Save(temp.File(SettingsStore.FileName), new AppSettings { RecordDelay = 10 });
+
+            using var other = new FileStream(temp.File(SettingsStore.FileName), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            using var store = new SettingsStore(temp.Path);
+
+            Assert.AreEqual(10, store.Settings.RecordDelay);
+        }
+
+        [TestMethod]
+        public void Store_FileLockedForAMoment_IsWaitedFor()
+        {
+            using var temp = new TempDirectory();
+            SettingsStore.Save(temp.File(SettingsStore.FileName), new AppSettings { RecordDelay = 10 });
+            var other = new FileStream(temp.File(SettingsStore.FileName), FileMode.Open, FileAccess.Read, FileShare.None);
+            using var release = new System.Threading.Timer(_ => other.Dispose(), null, 300, System.Threading.Timeout.Infinite);
+
+            using var store = new SettingsStore(temp.Path);
+
+            Assert.AreEqual(10, store.Settings.RecordDelay);
+        }
+
+        [TestMethod]
+        public void Store_FileThatStaysLocked_IsNotOverwrittenWithDefaults()
+        {
+            using var temp = new TempDirectory();
+            string file = temp.File(SettingsStore.FileName);
+            SettingsStore.Save(file, new AppSettings { RecordDelay = 10 });
+
+            SettingsStore store;
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+                store = new SettingsStore(temp.Path);
+            store.Settings.RecordDelay = 3; // the file is free again now
+            store.Dispose();
+
+            using var reopened = new SettingsStore(temp.Path);
+            Assert.AreEqual(10, reopened.Settings.RecordDelay);
+            Assert.IsFalse(File.Exists(file + ".invalid"), "nothing is wrong with the file");
+        }
+
+        [TestMethod]
         public void Store_UnreadableFile_StartsWithDefaultsAndKeepsACopy()
         {
             using var temp = new TempDirectory();
