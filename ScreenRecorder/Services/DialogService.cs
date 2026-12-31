@@ -72,9 +72,31 @@ namespace ScreenRecorder.Services
             }
         }
 
+        private readonly Dictionary<string, Window> _errors = new Dictionary<string, Window>();
+        private Window _shortcutEditor;
+
         public void ShowError(string message)
         {
-            MessageDialog.Show(Owner, message, _exclusion.Register);
+            // The shortcuts work while a message is up: pressing one again must not pile up
+            // copies of the message that is there already.
+            if (_errors.TryGetValue(message, out Window open))
+            {
+                open.Activate();
+                return;
+            }
+
+            try
+            {
+                MessageDialog.Show(Owner, message, window =>
+                {
+                    _errors[message] = window;
+                    _exclusion.Register(window);
+                });
+            }
+            finally
+            {
+                _errors.Remove(message);
+            }
         }
 
         public string PickFolder(string description, string initialPath)
@@ -99,16 +121,25 @@ namespace ScreenRecorder.Services
 
         public void ShowShortcutEditor(IReadOnlyList<ShortcutBinding> shortcuts)
         {
+            // A second one (from the tray menu) would switch the shortcuts on again under the first.
+            if (_shortcutEditor != null)
+            {
+                _shortcutEditor.Activate();
+                return;
+            }
+
             // While the editor is open, typed key combinations must not trigger their commands.
             GlobalHotKey.PassthroughGlobalHotKey = true;
             try
             {
                 var window = new ShortcutEditorWindow(shortcuts) { Owner = Owner };
+                _shortcutEditor = window;
                 _exclusion.Register(window);
                 window.ShowDialog();
             }
             finally
             {
+                _shortcutEditor = null;
                 GlobalHotKey.PassthroughGlobalHotKey = false;
             }
         }
@@ -168,6 +199,7 @@ namespace ScreenRecorder.Services
             if (_updateWindow != null)
             {
                 _updateWindow.Activate();
+                _ = _updateWindow.ViewModel.CheckAgainAsync();
                 return;
             }
 

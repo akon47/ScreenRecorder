@@ -126,8 +126,13 @@ namespace ScreenRecorder.Views
         {
             base.OnContentRendered(e);
 
+            // Replaced by another notification before it was drawn once.
+            if (!ReferenceEquals(_current, this))
+                return;
+
             PlaceInCorner();
-            _timer.Start();
+            if (!IsMouseOver)
+                _timer.Start();
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

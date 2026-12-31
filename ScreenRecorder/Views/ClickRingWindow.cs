@@ -22,7 +22,10 @@ namespace ScreenRecorder.Views
         private static readonly Brush RightBrush = Frozen(Color.FromRgb(0x4C, 0xC2, 0xFF));  // blue
 
         private readonly Ellipse _ring;
-        private readonly ScaleTransform _scale = new ScaleTransform(0.3, 0.3, Size / 2, Size / 2);
+        private const double RingSize = Size - 8;
+
+        // Around the middle of the ring itself, which is smaller than the window.
+        private readonly ScaleTransform _scale = new ScaleTransform(0.3, 0.3, RingSize / 2, RingSize / 2);
 
         public ClickRingWindow()
         {
@@ -41,8 +44,8 @@ namespace ScreenRecorder.Views
 
             _ring = new Ellipse
             {
-                Width = Size - 8,
-                Height = Size - 8,
+                Width = RingSize,
+                Height = RingSize,
                 StrokeThickness = 4,
                 Opacity = 0,
                 RenderTransform = _scale,

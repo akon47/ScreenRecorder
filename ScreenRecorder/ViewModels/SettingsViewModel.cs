@@ -107,7 +107,7 @@ namespace ScreenRecorder.ViewModels
                     continue;
                 }
 
-                HwAccel backend = HardwareEncoders.GetBest(codec);
+                HwAccel backend = BackendFor(codec);
                 if (codec == VideoCodec.Av1 && backend == HwAccel.Software)
                     continue;
 
@@ -137,6 +137,13 @@ namespace ScreenRecorder.ViewModels
             }
         }
 
+        /// <summary>
+        /// The encoder that will really do it: which ones can be used also depends on the rate
+        /// control (Quick Sync is not used for constant quality).
+        /// </summary>
+        private HwAccel BackendFor(VideoCodec codec)
+            => HardwareEncoders.GetBest(codec, RecordingRequestBuilder.EffectiveRateControl(Settings));
+
         private static string BackendName(HwAccel backend)
         {
             switch (backend)
@@ -160,7 +167,8 @@ namespace ScreenRecorder.ViewModels
             MonitorInfo[] monitors = MonitorInfo.GetActiveMonitorInfos();
             var targets = new List<CaptureTarget> { CaptureTarget.UserSelection, CaptureTarget.PrimaryDisplay };
             targets.AddRange(monitors.Select(CaptureTarget.ForDisplay));
-            if (monitors.Length > 1)
+            // Chosen once and only one display left: it still records, so it is not "not found".
+            if (monitors.Length > 1 || Settings.CaptureTargetKind == CaptureTargetKind.AllDisplays)
                 targets.Add(CaptureTarget.AllDisplays);
             targets.Add(CaptureTarget.AudioOnly);
             CaptureTargets = targets;
@@ -228,8 +236,8 @@ namespace ScreenRecorder.ViewModels
         public bool ShowSoftwareEncoderWarning
             => Recording.IsHardwareDetected
                && !IsAudioOnly
-               && !HardwareEncoders.IsAvailable(RecordingRequestBuilder.EffectiveVideoCodec(
-                   Settings, av1Usable: HardwareEncoders.IsAvailable(VideoCodec.Av1)));
+               && BackendFor(RecordingRequestBuilder.EffectiveVideoCodec(
+                   Settings, av1Usable: BackendFor(VideoCodec.Av1) != HwAccel.Software)) == HwAccel.Software;
 
         [RelayCommand]
         private void BrowseRecordDirectory()
@@ -240,7 +248,15 @@ namespace ScreenRecorder.ViewModels
         }
 
         [RelayCommand]
-        private void OpenRecordDirectory() => _dialogs.OpenFolder(Settings.RecordDirectory);
+        private void OpenRecordDirectory()
+        {
+            if (System.IO.Directory.Exists(Settings.RecordDirectory))
+                _dialogs.OpenFolder(Settings.RecordDirectory);
+            else
+                _dialogs.ShowError(string.IsNullOrWhiteSpace(Settings.RecordDirectory)
+                    ? Properties.Resources.TheRecordingPathIsNotSet
+                    : Properties.Resources.RecordingPathDoesNotExist);
+        }
 
         private void OnSettingsChanged(object sender, PropertyChangedEventArgs e)
         {
@@ -268,7 +284,7 @@ namespace ScreenRecorder.ViewModels
                 case nameof(AppSettings.AdvancedSettings):
                 case nameof(AppSettings.QualityMode):
                     OnPropertyChanged(nameof(IsVideoBitrateApplicable));
-                    OnPropertyChanged(nameof(ShowSoftwareEncoderWarning));
+                    RefreshVideoCodecs(); // the encoders named there depend on the rate control
                     break;
             }
         }

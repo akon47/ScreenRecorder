@@ -210,6 +210,17 @@ namespace ScreenRecorder
             return services.BuildServiceProvider();
         }
 
+        /// <summary>
+        /// Windows is signing out or shutting down, and may end this process as soon as it has
+        /// answered: finish the file and the settings before that.
+        /// </summary>
+        protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+        {
+            _services?.GetService<RecordingService>()?.Stop();
+            _services?.GetService<SettingsStore>()?.Flush();
+            base.OnSessionEnding(e);
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
             // Disposes the singletons in reverse order of creation: view models, the recording

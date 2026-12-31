@@ -489,7 +489,7 @@
                                     Margin="7,0,7,2"
                                     VerticalAlignment="Bottom"
                                     Source="{Binding Recording}"
-                                    TrackBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                    TrackBrush="{DynamicResource MeterTrackColorBrush}"
                                     LevelBrush="{DynamicResource AccentFillColorDefaultBrush}"
                                     CautionBrush="{DynamicResource SystemFillColorCautionBrush}"
                                     CriticalBrush="{DynamicResource SystemFillColorCriticalBrush}"

@@ -8,6 +8,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ScreenRecorder.AppTests.Support;
 using ScreenRecorder.AppTests.Update;
 using ScreenRecorder.AudioSource;
+using ScreenRecorder.Encoder;
+using ScreenRecorder.Models;
 using ScreenRecorder.Services;
 using ScreenRecorder.ViewModels;
 
@@ -42,6 +44,52 @@ namespace ScreenRecorder.AppTests.Settings
             {
                 table.SetValue(null, before);
             }
+        }
+
+        [TestMethod]
+        public void QuickSync_IsNotNamed_WhereConstantQualityDoesNotUseIt()
+        {
+            With((settings, viewModel, recording) =>
+            {
+                typeof(HardwareEncoders).GetField("_usable", BindingFlags.NonPublic | BindingFlags.Static)
+                    .SetValue(null, new[,] { { false, true, false }, { false, true, false }, { false, true, false } });
+                recording.IsHardwareDetected = true;
+                StringAssert.Contains(viewModel.VideoCodecs[0].Name, "Quick Sync");
+                Assert.AreEqual(3, viewModel.VideoCodecs.Count);
+
+                settings.QualityMode = RecordQualityMode.High;
+
+                Assert.IsFalse(viewModel.VideoCodecs[0].Name.Contains("Quick Sync"), viewModel.VideoCodecs[0].Name);
+                Assert.AreEqual(2, viewModel.VideoCodecs.Count, "AV1 in software is too slow for a screen");
+                Assert.IsTrue(viewModel.ShowSoftwareEncoderWarning);
+            }, s => s.AdvancedSettings = true);
+        }
+
+        [TestMethod]
+        public void AllDisplays_ChosenEarlier_IsNotMissing_WithOneDisplay()
+            => With((settings, viewModel, recording) => Assert.IsFalse(viewModel.IsCaptureTargetMissing),
+                s => s.CaptureTarget = CaptureTarget.AllDisplays);
+
+        [TestMethod]
+        public void OpenFolder_ThatIsGone_SaysSo()
+        {
+            using var temp = new TempDirectory();
+            using var store = new SettingsStore(temp.Path);
+            StaRunner.Run(() =>
+            {
+                var dialogs = new FakeUpdateDialogs();
+                using var recording = new RecordingService(store.Settings, dialogs, new CaptureExclusionService());
+                using var viewModel = new SettingsViewModel(store, recording, dialogs);
+
+                store.Settings.RecordDirectory = temp.Path;
+                viewModel.OpenRecordDirectoryCommand.Execute(null);
+                Assert.AreEqual(1, dialogs.OpenedFolders.Count);
+
+                store.Settings.RecordDirectory = temp.File("gone");
+                viewModel.OpenRecordDirectoryCommand.Execute(null);
+                Assert.AreEqual(1, dialogs.OpenedFolders.Count);
+                CollectionAssert.AreEqual(new[] { Properties.Resources.RecordingPathDoesNotExist }, dialogs.Errors);
+            });
         }
 
         private static void Found(RecordingService recording, bool av1)

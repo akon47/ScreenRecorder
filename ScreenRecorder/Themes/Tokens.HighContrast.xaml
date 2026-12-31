@@ -66,6 +66,9 @@
     <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}" />
 
     <!--  App specific  -->
+    <!--  The fill of a pointed-at list or menu item is the same as the surface in most contrast themes: an outline shows it.  -->
+    <SolidColorBrush x:Key="HighlightStrokeColorBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="MeterTrackColorBrush" Color="{DynamicResource {x:Static SystemColors.GrayTextColorKey}}" />
     <SolidColorBrush x:Key="RecordFillColorDefaultBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
     <SolidColorBrush x:Key="RecordFillColorHoverBrush" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}" />
     <SolidColorBrush x:Key="RecordFillColorPressedBrush" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}" />

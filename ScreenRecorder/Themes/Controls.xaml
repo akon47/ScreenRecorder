@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     xmlns:behaviors="clr-namespace:ScreenRecorder.Behaviors"
+    xmlns:controls="clr-namespace:ScreenRecorder.Controls"
     xmlns:theming="clr-namespace:ScreenRecorder.Theming"
     xmlns:conv="clr-namespace:CustomConverter"
     xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
@@ -426,6 +427,9 @@
                                     <Style TargetType="{x:Type TextBlock}">
                                         <Setter Property="TextWrapping" Value="Wrap" />
                                     </Style>
+                                    <DataTemplate DataType="{x:Type sys:String}">
+                                        <controls:WordWrapText Text="{Binding}" />
+                                    </DataTemplate>
                                 </ContentPresenter.Resources>
                             </ContentPresenter>
                         </Border>
@@ -560,6 +564,7 @@
                         <Border
                             x:Name="Fill"
                             Background="Transparent"
+                            BorderThickness="1"
                             CornerRadius="{StaticResource ControlCornerRadius}"
                             />
                         <!--  The accent "pill" that marks the selected item.  -->
@@ -582,6 +587,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource HighlightStrokeColorBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
@@ -937,6 +943,7 @@
                         <Border
                             x:Name="Fill"
                             Background="Transparent"
+                            BorderThickness="1"
                             CornerRadius="{StaticResource ControlCornerRadius}"
                             />
                         <Grid Margin="{TemplateBinding Padding}">
@@ -1061,6 +1068,7 @@
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource HighlightStrokeColorBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />

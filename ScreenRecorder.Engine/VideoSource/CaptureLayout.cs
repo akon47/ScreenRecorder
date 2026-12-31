@@ -65,7 +65,7 @@ namespace ScreenRecorder.VideoSource
                 return null;
 
             // Each monitor's share, as a rectangle on the physical desktop.
-            var shares = new List<(MonitorInfo Monitor, Rect Source, Rect Physical)>();
+            var touched = new List<(MonitorInfo Monitor, Rect Part)>();
             foreach (MonitorInfo monitor in monitors)
             {
                 Rect part = Rect.Intersect(desktopRegion, monitor.Bounds);
@@ -73,7 +73,14 @@ namespace ScreenRecorder.VideoSource
                     continue;
 
                 part.Offset(-monitor.Left, -monitor.Top);
-                Rect source = SnapEven(monitor.VirtualToPhysical(part));
+                touched.Add((monitor, part));
+            }
+
+            var shares = new List<(MonitorInfo Monitor, Rect Source, Rect Physical)>();
+            foreach (var (monitor, part) in touched)
+            {
+                Rect physicalPart = monitor.VirtualToPhysical(part);
+                Rect source = touched.Count > 1 ? SnapEdgesEven(physicalPart) : SnapEven(physicalPart);
                 if (source.Width < MinimumPartSize || source.Height < MinimumPartSize)
                     continue;
 
@@ -151,6 +158,18 @@ namespace ScreenRecorder.VideoSource
             }
 
             return new CaptureLayout(width, height, parts);
+        }
+
+        /// <summary>
+        /// Every edge rounded down to an even number. For the parts of a composed picture:
+        /// rounding position and size moves the far edge of a part that begins at an odd pixel
+        /// away from the seam, which then shows as a black line.
+        /// </summary>
+        internal static Rect SnapEdgesEven(Rect rect)
+        {
+            double x = Math.Floor(rect.X / 2) * 2;
+            double y = Math.Floor(rect.Y / 2) * 2;
+            return new Rect(x, y, Math.Floor(rect.Right / 2) * 2 - x, Math.Floor(rect.Bottom / 2) * 2 - y);
         }
 
         /// <summary>Position rounded down, size rounded down, all to even numbers.</summary>

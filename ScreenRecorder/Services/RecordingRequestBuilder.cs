@@ -101,6 +101,9 @@ namespace ScreenRecorder.Services
             return s.VideoCodec;
         }
 
+        public static RateControl EffectiveRateControl(AppSettings s)
+            => EffectiveQualityMode(s) == RecordQualityMode.Bitrate ? RateControl.Cbr : RateControl.Cq;
+
         public static AudioCodec EffectiveAudioCodec(AppSettings s)
             => s.AdvancedSettings ? s.AudioCodec : DefaultAudioCodec;
 
@@ -176,7 +179,7 @@ namespace ScreenRecorder.Services
 
                 VideoCodec = EffectiveVideoCodec(s, av1Usable),
                 VideoBitrate = s.VideoBitrate,
-                RateControl = quality == RecordQualityMode.Bitrate ? RateControl.Cbr : RateControl.Cq,
+                RateControl = EffectiveRateControl(s),
                 Quality = quality.ToQualityValue(),
                 FrameRate = EffectiveFrameRate(s),
 

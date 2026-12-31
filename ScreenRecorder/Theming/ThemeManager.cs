@@ -27,6 +27,7 @@ namespace ScreenRecorder.Theming
 
         private static ResourceDictionary _tokens;
         private static bool _initialized;
+        private static (Color, Color, Color, Color, Color, Color) _contrastColors;
 
         /// <summary>The theme currently applied.</summary>
         public static AppTheme Current { get; private set; } = AppTheme.Dark;
@@ -80,7 +81,15 @@ namespace ScreenRecorder.Theming
             // must be the ONLY token dictionary present.
             _tokens ??= FindTokenDictionary(merged);
 
-            bool themeChanged = _tokens == null || theme != Current || !IsTokensFor(_tokens, theme);
+            // From one contrast theme to another: the brushes keep the system colors they were
+            // loaded with, so they have to be loaded again.
+            var contrastColors = theme == AppTheme.HighContrast
+                ? (SystemColors.WindowColor, SystemColors.WindowTextColor, SystemColors.HighlightColor,
+                    SystemColors.HighlightTextColor, SystemColors.ControlColor, SystemColors.GrayTextColor)
+                : default;
+
+            bool themeChanged = _tokens == null || theme != Current || !IsTokensFor(_tokens, theme) || contrastColors != _contrastColors;
+            _contrastColors = contrastColors;
             if (themeChanged)
             {
                 var tokens = new ResourceDictionary { Source = TokensUri(theme) };

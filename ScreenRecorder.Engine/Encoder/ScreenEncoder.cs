@@ -568,9 +568,14 @@ namespace ScreenRecorder.Encoder
                         gif.Fault);
                 }
 
+                bool emptyGif = gif.RecordedVideoFrames == 0 && gif.BytesWritten > 0;
                 gif.Faulted -= OnWriteFaulted;
                 try { gif.Dispose(); } catch { }
                 _gif = null;
+
+                // Only a header: nothing opens it.
+                if (emptyGif)
+                    TryDeleteFile(_url);
             }
 
             try { _ring?.Dispose(); } catch { }

@@ -96,9 +96,14 @@ namespace ScreenRecorder.Region
                 return string.Empty;
 
             string singleLine = title.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
-            return singleLine.Length <= MaximumTitleLength
-                ? singleLine
-                : singleLine.Substring(0, MaximumTitleLength - 1).TrimEnd() + "…";
+            if (singleLine.Length <= MaximumTitleLength)
+                return singleLine;
+
+            // Not through the middle of a character that takes two units (an emoji).
+            int length = MaximumTitleLength - 1;
+            if (char.IsHighSurrogate(singleLine[length - 1]))
+                length--;
+            return singleLine.Substring(0, length).TrimEnd() + "…";
         }
 
         private static string GetTitle(IntPtr hwnd)

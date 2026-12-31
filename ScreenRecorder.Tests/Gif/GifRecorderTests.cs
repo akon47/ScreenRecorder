@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ScreenRecorder.Gif;
@@ -366,6 +367,47 @@ namespace ScreenRecorder.Tests.Gif
             MustReturn(recorder.Stop, "Stop after a failed Start");
             Assert.IsFalse(recorder.CompletedSuccessfully);
             Assert.IsFalse(File.Exists(path));
+        }
+
+        [TestMethod, Timeout(60_000)]
+        public void WhileRecording_WhatIsThereIsWrittenAboutOnceASecond()
+        {
+            string path = PathFor("flushed.gif");
+            using var recorder = new GifRecorder(path, Width, Height, 10);
+            recorder.Start();
+            Submit(recorder, 0, Color(248, 0, 0));
+            Thread.Sleep(1100);
+            Submit(recorder, 11, Color(0, 248, 0));
+
+            Assert.IsTrue(SpinWait.SpinUntil(() => new FileInfo(path).Length > 0, 5000), "a killed app would leave an empty file");
+            recorder.Stop();
+        }
+
+        [TestMethod, Timeout(60_000)]
+        public void AWriteThatFails_LeavesAFileOfWholeFrames()
+        {
+            string path = PathFor("full.gif");
+            using var recorder = new GifRecorder(path, Width, Height, 10);
+            recorder.Start();
+            Submit(recorder, 0, Color(248, 0, 0));
+            Submit(recorder, 5, Color(0, 248, 0));
+            Thread.Sleep(1100);
+            Submit(recorder, 11, Color(0, 0, 248));
+            Assert.IsTrue(SpinWait.SpinUntil(() => new FileInfo(path).Length > 0, 5000));
+
+            // Everything a little further on refuses to be written, as on a full disk.
+            using (var other = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                other.Lock(other.Length + 5, 1 << 20);
+                Submit(recorder, 12, Color(248, 248, 0));
+                recorder.Stop();
+            }
+
+            Assert.IsNotNull(recorder.Fault);
+            Assert.IsFalse(recorder.CompletedSuccessfully);
+            byte[] bytes = File.ReadAllBytes(path);
+            Assert.AreEqual(0x3B, bytes[bytes.Length - 1]);
+            Assert.IsTrue(GifFile.Read(path).Frames.Count >= 1);
         }
 
         [TestMethod, Timeout(60_000)]

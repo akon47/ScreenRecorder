@@ -56,6 +56,7 @@ namespace ScreenRecorder.Gif
         private long _droppedFrames;
         private long _submittedFrames;
         private long _bytesWritten;
+        private long _flushedBytes; // everything up to here is whole frames, and in the file
         private long _lastSubmittedIndex = -1;
         private long _endIndex = -1;
         private bool _started;
@@ -171,6 +172,7 @@ namespace ScreenRecorder.Gif
 
         private void EncodeLoop()
         {
+            long lastFlush = Environment.TickCount64;
             while (_queue.TryDequeue(out Work work))
             {
                 try
@@ -179,6 +181,14 @@ namespace ScreenRecorder.Gif
                     {
                         _encoder.AddFrame((byte*)work.Data, work.Stride, ToCentiseconds(work.Index));
                         Interlocked.Exchange(ref _bytesWritten, _file.Position);
+
+                        // What was recorded so far survives the app being killed.
+                        if (Environment.TickCount64 - lastFlush >= 1000)
+                        {
+                            _file.Flush();
+                            _flushedBytes = _file.Position;
+                            lastFlush = Environment.TickCount64;
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -237,6 +247,31 @@ namespace ScreenRecorder.Gif
                 try { _file?.Dispose(); } catch { }
                 _encoder = null;
                 _file = null;
+            }
+
+            if (Volatile.Read(ref _fault) != null && _flushedBytes > 0)
+                CutAfterLastWholeFrame(_path, _flushedBytes);
+        }
+
+        /// <summary>
+        /// A write that failed (disk full) leaves half a frame, over which some viewers give up
+        /// the whole file: ends it properly after the last frame known to be complete.
+        /// </summary>
+        private static void CutAfterLastWholeFrame(string path, long length)
+        {
+            try
+            {
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
+                if (file.Length < length)
+                    return;
+
+                file.SetLength(length);
+                file.Position = length;
+                file.WriteByte(0x3B);
+            }
+            catch
+            {
+                // The failure itself is reported; the file stays as it is.
             }
         }
 

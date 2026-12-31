@@ -318,6 +318,10 @@ namespace ScreenRecorder.Services
                 CaptureTarget = CaptureTarget.PrimaryDisplay;
             }
 
+            // JSON cannot hold an infinite number: one that got in (1e999) would stop all saving.
+            if (!double.IsFinite(WindowLeft) || !double.IsFinite(WindowTop))
+                WindowLeft = WindowTop = -1;
+
             if (!IsVersionOrEmpty(NotifiedUpdateVersion))
                 NotifiedUpdateVersion = string.Empty;
 

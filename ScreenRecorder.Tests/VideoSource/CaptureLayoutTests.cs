@@ -77,6 +77,24 @@ namespace ScreenRecorder.Tests.VideoSource
             }
         }
 
+        [TestMethod]
+        [DataRow(101, 51)]
+        [DataRow(100, 50)]
+        [DataRow(103, 77)]
+        public void AcrossMonitors_PartsMeetAtTheSeam_WhereverTheAreaBegins(int left, int top)
+        {
+            CaptureLayout layout = CaptureLayout.ForDesktopRegion(new[] { Primary, Right }, new Rect(left, top, 3000, 900));
+
+            Assert.AreEqual(2, layout.Parts.Count);
+            Assert.AreEqual(layout.Parts[0].Destination.Right, layout.Parts[1].Destination.Left, "a gap is a black line in the picture");
+            foreach (CaptureLayoutPart part in layout.Parts)
+            {
+                Assert.IsTrue(new Rect(0, 0, 1920, 1080).Contains(part.Source), part.Source.ToString());
+                Assert.AreEqual(part.Source.Size, part.Destination.Size);
+                Assert.AreEqual(layout.Height, part.Destination.Height);
+            }
+        }
+
         #region SnapEven
 
         [TestMethod]

@@ -451,7 +451,7 @@
     <value>The downloaded update could not be verified, so it was not installed.</value>
   </data>
   <data name="UpdateBusyRecording" xml:space="preserve">
-    <value>Finish the recording before updating.</value>
+    <value>Finish or cancel the recording before updating.</value>
   </data>
   <data name="UpdateRetry" xml:space="preserve">
     <value>Try again</value>
@@ -491,6 +491,9 @@
   </data>
   <data name="RecordingNotFinalized" xml:space="preserve">
     <value>The recording could not be finished properly. The file may be incomplete or not play. Check the free disk space and the recording path.</value>
+  </data>
+  <data name="Display" xml:space="preserve">
+    <value>Display</value>
   </data>
   <data name="AudioCodecAac" xml:space="preserve">
     <value>AAC (Advanced Audio Coding)</value>

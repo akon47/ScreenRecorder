@@ -44,6 +44,10 @@ namespace ScreenRecorder.Behaviors
             DependencyObject scope = FocusManager.GetFocusScope((DependencyObject)sender);
             FocusManager.SetFocusedElement(scope, null);
             Keyboard.ClearFocus();
+
+            // With no focused element at all the window would get no keys either (Esc).
+            if (Window.GetWindow((DependencyObject)sender) is Window window)
+                Keyboard.Focus(window);
         }
 
         private static bool IsInsideTextInput(DependencyObject element)

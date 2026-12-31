@@ -31,6 +31,9 @@ namespace ScreenRecorder.Shortcut
         {
             private const int WmHotKey = 0x0312;
 
+            /// <summary>MOD_NOREPEAT: keys held down are one press, not a start, a stop, a start...</summary>
+            private const ModifierKeys NoRepeat = (ModifierKeys)0x4000;
+
             private readonly Action _callback;
             private readonly int _id;
             private bool _registered;
@@ -42,7 +45,7 @@ namespace ScreenRecorder.Shortcut
 
                 try
                 {
-                    _registered = RegisterHotKey(Handle, _id, gesture.Modifiers, (Keys)KeyInterop.VirtualKeyFromKey(gesture.Key));
+                    _registered = RegisterHotKey(Handle, _id, gesture.Modifiers | NoRepeat, (Keys)KeyInterop.VirtualKeyFromKey(gesture.Key));
                 }
                 catch
                 {

@@ -88,6 +88,15 @@ namespace ScreenRecorder.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Display.
+        /// </summary>
+        public static string Display {
+            get {
+                return ResourceManager.GetString("Display", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Browse.
         /// </summary>
         public static string Browse {
@@ -1078,7 +1087,7 @@ namespace ScreenRecorder.Properties {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Finish the recording before updating..
+        ///   Looks up a localized string similar to Finish or cancel the recording before updating..
         /// </summary>
         public static string UpdateBusyRecording {
             get {

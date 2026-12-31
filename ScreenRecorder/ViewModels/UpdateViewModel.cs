@@ -103,6 +103,13 @@ namespace ScreenRecorder.ViewModels
         /// <summary>Looks for a new version unless one was handed in.</summary>
         public Task StartAsync() => _manifest != null ? Task.CompletedTask : CheckAsync();
 
+        /// <summary>
+        /// The user asked for the window again while it is open: an answer that may be hours
+        /// old is looked up anew, anything else stays as it is.
+        /// </summary>
+        public Task CheckAgainAsync()
+            => Stage == UpdateStage.UpToDate || (Stage == UpdateStage.Failed && !_failedWhileInstalling) ? CheckAsync() : Task.CompletedTask;
+
         [RelayCommand(AllowConcurrentExecutions = true)]
         private Task RetryAsync() => _failedWhileInstalling && _manifest != null ? InstallAsync() : CheckAsync();
 
@@ -184,6 +191,9 @@ namespace ScreenRecorder.ViewModels
             {
                 var progress = new Progress<double>(value => Progress = Math.Clamp(value, 0, 1));
                 installer = await _service.DownloadAsync(manifest, progress, cancellation.Token);
+
+                // Cancelled while the finished download was being checked.
+                cancellation.Token.ThrowIfCancellationRequested();
 
                 // The download took a while: a recording may have been started meanwhile
                 // (the shortcuts work whatever window is open). Starting the installer now

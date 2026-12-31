@@ -93,6 +93,9 @@ namespace ScreenRecorder.Services
         private readonly string _downloadFolder;
         private readonly Func<ProcessStartInfo, Process> _start;
 
+        /// <summary>A download that brings nothing for this long has failed (a dead connection says nothing).</summary>
+        internal TimeSpan StallLimit { get; set; } = TimeSpan.FromSeconds(60);
+
         public Version CurrentVersion { get; }
 
         public bool IsSupported => _keys.Count > 0;
@@ -153,19 +156,24 @@ namespace ScreenRecorder.Services
 
             string path = Path.Combine(_downloadFolder, manifest.File);
             string url = _baseUrl + "/releases/download/" + manifest.Version.ToString(3) + "/" + manifest.File;
+            DeleteEarlierInstallers();
+
+            using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            stall.CancelAfter(StallLimit);
             try
             {
-                using (HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false))
+                using (HttpResponseMessage response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false))
                 {
                     response.EnsureSuccessStatusCode();
-                    using Stream source = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
+                    using Stream source = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
                     using var target = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
 
                     byte[] buffer = new byte[1 << 16];
                     long received = 0;
                     int read;
-                    while ((read = await source.ReadAsync(buffer, cancellation).ConfigureAwait(false)) > 0)
+                    while ((read = await source.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0)
                     {
+                        stall.CancelAfter(StallLimit);
                         received += read;
 
                         // More than the signed size is not this file: stop at once.
@@ -189,10 +197,32 @@ namespace ScreenRecorder.Services
                     throw;
                 }
             }
+            catch (OperationCanceledException ex) when (!cancellation.IsCancellationRequested)
+            {
+                TryDelete(path);
+                throw new TimeoutException("The download stalled.", ex);
+            }
             catch
             {
                 TryDelete(path);
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// The installer has to outlive the app that started it, so nobody deletes it after an
+        /// update; the next download does.
+        /// </summary>
+        private void DeleteEarlierInstallers()
+        {
+            try
+            {
+                foreach (string file in Directory.GetFiles(_downloadFolder, "ScreenRecorder_Setup_v*.exe"))
+                    TryDelete(file);
+            }
+            catch
+            {
+                // Only a matter of tidiness.
             }
         }
 

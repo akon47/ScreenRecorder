@@ -392,7 +392,7 @@
     <value>更新文件未通过验证，已取消安装。</value>
   </data>
   <data name="UpdateBusyRecording" xml:space="preserve">
-    <value>请先结束录制，再进行更新。</value>
+    <value>请先结束或取消录制，再进行更新。</value>
   </data>
   <data name="UpdateRetry" xml:space="preserve">
     <value>重试</value>
@@ -432,6 +432,9 @@
   </data>
   <data name="RecordingNotFinalized" xml:space="preserve">
     <value>录制文件未能正常完成，可能不完整或无法播放。请检查磁盘剩余空间和保存位置。</value>
+  </data>
+  <data name="Display" xml:space="preserve">
+    <value>显示器</value>
   </data>
   <data name="AudioCodecAac" xml:space="preserve">
     <value>AAC（高级音频编码）</value>

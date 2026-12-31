@@ -51,7 +51,7 @@ namespace ScreenRecorder.Shortcut
                 case Key.Add: return "Plus";
                 case Key.Multiply: return "*";
                 case Key.Divide: return "/";
-                case Key.Decimal: return ",";
+                case Key.Decimal: return ".";
                 case Key.OemComma: return ",";
                 case Key.OemPeriod: return ".";
                 case Key.OemPipe: return "|";

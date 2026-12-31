@@ -121,7 +121,7 @@ namespace ScreenRecorder.ViewModels
             {
                 string last = Recording.LastSavedFile;
                 bool lastIsHere = last != null
-                    && string.Equals(System.IO.Path.GetDirectoryName(last), directory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+                    && string.Equals(System.IO.Path.GetDirectoryName(last)?.TrimEnd('\\', '/'), directory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
                 _dialogs.OpenFolder(directory, lastIsHere ? last : null);
                 return;
             }

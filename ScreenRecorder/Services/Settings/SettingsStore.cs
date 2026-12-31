@@ -1,7 +1,9 @@
 using System;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Threading;
 
@@ -86,8 +88,25 @@ namespace ScreenRecorder.Services
             }
 
             needsSave = true;
-            return LegacySettingsImporter.TryImport(directory) ?? new AppSettings();
+            for (int attempt = 1; ; attempt++)
+            {
+                AppSettings imported = LegacySettingsImporter.TryImport(directory, out bool inUse);
+                if (imported != null || !inUse)
+                    return imported ?? new AppSettings();
+
+                if (attempt == ReadAttempts)
+                {
+                    // Import them next time: once there is a settings file, nobody looks again.
+                    keepFile = true;
+                    return new AppSettings();
+                }
+
+                Thread.Sleep(ReadRetryDelay);
+            }
         }
+
+        private const int ReadAttempts = 8;
+        private const int ReadRetryDelay = 200;
 
         /// <summary>
         /// Reads the file even while another program (a backup, a sync client, a virus scanner)
@@ -95,7 +114,6 @@ namespace ScreenRecorder.Services
         /// </summary>
         private static bool TryRead(string filePath, out string text)
         {
-            const int attempts = 8;
             for (int attempt = 1; ; attempt++)
             {
                 try
@@ -107,13 +125,13 @@ namespace ScreenRecorder.Services
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    if (attempt == attempts)
+                    if (attempt == ReadAttempts)
                     {
                         text = null;
                         return false;
                     }
 
-                    Thread.Sleep(200);
+                    Thread.Sleep(ReadRetryDelay);
                 }
             }
         }
@@ -124,10 +142,73 @@ namespace ScreenRecorder.Services
         /// <summary>Settings from JSON text (validated; throws on malformed JSON).</summary>
         public static AppSettings Deserialize(string json)
         {
-            var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            AppSettings settings;
+            try
+            {
+                settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            }
+            catch (JsonException)
+            {
+                settings = DeserializeWhatIsValid(json);
+            }
+
             settings.FrameRate = SettingsMigration.MigrateFrameRate(settings.Version, settings.FrameRate);
             settings.Validate();
             return settings;
+        }
+
+        /// <summary>
+        /// Leaves out the values this build cannot read (a typing error, a choice only a newer
+        /// version knows) instead of giving up all the others with them. Still throws when the
+        /// text is not JSON at all.
+        /// </summary>
+        private static AppSettings DeserializeWhatIsValid(string json)
+        {
+            var documentOptions = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+            JsonNode node;
+            try
+            {
+                node = JsonNode.Parse(json, null, documentOptions);
+            }
+            catch (JsonException ex)
+            {
+                throw new JsonException(ex.Message, ex);
+            }
+
+            if (!(node is JsonObject root))
+                throw new JsonException("Settings must be a JSON object.");
+
+            RemoveInvalid(root, value => value);
+            return root.Deserialize<AppSettings>(JsonOptions) ?? new AppSettings();
+        }
+
+        /// <param name="wrap">Puts an object with a single member where it belongs in the file.</param>
+        private static void RemoveInvalid(JsonObject parent, Func<JsonObject, JsonObject> wrap)
+        {
+            foreach (string name in parent.Select(member => member.Key).ToArray())
+            {
+                if (IsValid(wrap(new JsonObject { [name] = parent[name]?.DeepClone() })))
+                    continue;
+
+                // One bad shortcut does not cost the others either.
+                if (parent.Parent == null && parent[name] is JsonObject group)
+                    RemoveInvalid(group, member => new JsonObject { [name] = member });
+                else
+                    parent.Remove(name);
+            }
+        }
+
+        private static bool IsValid(JsonObject settings)
+        {
+            try
+            {
+                settings.Deserialize<AppSettings>(JsonOptions);
+                return true;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
         }
 
         private void OnSettingsChanged(object sender, PropertyChangedEventArgs e) => RequestSave();

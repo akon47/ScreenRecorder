@@ -166,7 +166,8 @@ App structure rules: **Microsoft.Extensions.DependencyInjection + CommunityToolk
 services; anything that shows a window goes through `IDialogService` so logic stays testable.
 No static singletons, no magic strings for capture targets (`CaptureTarget` is the type).
 Settings are one `AppSettings` object saved as JSON by `SettingsStore` (debounced, atomic);
-every new setting gets a default, a `Validate()` rule and a round-trip test.
+every new setting gets a default, a `Validate()` rule and a round-trip test. A value that cannot
+be read costs only itself, never the other settings.
 
 ## Engine design (do not regress)
 
@@ -212,7 +213,8 @@ never announced as "saved".
 
 **Files.** MP4 / MOV are written *hybrid fragmented* (playable after a crash, regular MP4 once
 finalized) and every completed fragment is flushed to disk; other containers are flushed once a
-second. A recording that never got a packet is deleted instead of leaving a stub.
+second (GIF too). A recording that never got a packet is deleted instead of leaving a stub.
+Windows signing out or shutting down ends the recording first (`App.OnSessionEnding`).
 
 ## Feature checklist (must survive any rewrite)
 
@@ -280,6 +282,10 @@ NOT) · EN / KO · light / dark / high contrast · software-rendering fallback.
 - **Hardware encoders are probed by really opening them** (`HardwareEncoders.Detect`, in the
   background at start-up); availability is machine dependent, so every path keeps its software
   fallback. Quick Sync and AMF paths exist but have had far less real-hardware testing than NVENC.
+- **Ask `HardwareEncoders` with the rate control** (`GetBest(codec, rateControl)`): which encoder
+  is used depends on it, and what the settings show has to be what the recording does.
+- **The shortcuts work while a message is up.** Bring the recording service into its final state
+  first, then show the message: another recording may already have started when it is closed.
 - **A low-level mouse hook must live on its own thread** with nothing else to do
   (`ClickHighlightService`): Windows calls it synchronously for every mouse event in the system.
 - **WPF resource URIs**: use `pack://application:,,,/ScreenRecorder;component/...` — the short

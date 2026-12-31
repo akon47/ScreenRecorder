@@ -267,6 +267,72 @@ namespace ScreenRecorder.AppTests.Settings
         }
 
         [TestMethod]
+        public void Deserialize_OneUnknownValue_CostsOnlyThatValue()
+        {
+            AppSettings s = SettingsStore.Deserialize(
+                "{ // by hand\n \"version\": 2, \"recordDelay\": 10, \"videoCodec\": \"H266\", \"frameRate\": \"fast\", \"captureCursor\": false, " +
+                "\"shortcuts\": { \"startRecording\": { \"key\": \"F9\" }, \"stopRecording\": { \"key\": \"Nonsense\" } }, }");
+
+            Assert.AreEqual(10, s.RecordDelay);
+            Assert.IsFalse(s.CaptureCursor);
+            Assert.AreEqual(VideoCodec.H264, s.VideoCodec);
+            Assert.AreEqual(0, s.FrameRate);
+            Assert.AreEqual(System.Windows.Input.Key.F9, s.Shortcuts["startRecording"].Key);
+            Assert.IsFalse(s.Shortcuts.ContainsKey("stopRecording"));
+        }
+
+        [TestMethod]
+        [DataRow("{ \"recordDelay\": 10")]
+        [DataRow("[1, 2]")]
+        [DataRow("nothing like it")]
+        public void Deserialize_NotSettingsAtAll_StillThrows(string text)
+        {
+            try
+            {
+                SettingsStore.Deserialize(text);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return;
+            }
+
+            Assert.Fail("accepted");
+        }
+
+        [TestMethod]
+        public void InfiniteWindowPosition_DoesNotStopTheSaving()
+        {
+            AppSettings s = SettingsStore.Deserialize("{ \"windowLeft\": 1e999, \"windowTop\": 5 }");
+
+            Assert.AreEqual(-1, s.WindowLeft);
+            SettingsStore.Serialize(s);
+        }
+
+        [TestMethod]
+        public void Store_OldSettingsInUseByAnotherProgram_AreImportedNextTime()
+        {
+            using var temp = new TempDirectory();
+            string old = temp.File(LegacySettingsImporter.LegacySettingsFileName);
+            File.WriteAllText(old, "<Config><SelectedRecordDelay>10</SelectedRecordDelay></Config>");
+
+            using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.None))
+            using (var store = new SettingsStore(temp.Path))
+                store.Settings.RecordDelay = 3;
+            Assert.IsFalse(File.Exists(temp.File(SettingsStore.FileName)), "with that file there the old ones are never looked at again");
+
+            using var next = new SettingsStore(temp.Path);
+            Assert.AreEqual(10, next.Settings.RecordDelay);
+        }
+
+        [TestMethod]
+        [DataRow("MP3", AudioCodec.None)] // "No audio", as written up to 1.1.5
+        [DataRow("Mp3", AudioCodec.Mp3)]
+        [DataRow("Aac", AudioCodec.Aac)]
+        public void Import_AudioCodec(string stored, AudioCodec expected)
+            => Assert.AreEqual(expected, LegacySettingsImporter.Import(
+                new System.Collections.Generic.Dictionary<string, string> { ["SelectedRecordAudioCodec"] = stored }, null).AudioCodec);
+
+        [TestMethod]
         public void Store_FileLockedForAMoment_IsWaitedFor()
         {
             using var temp = new TempDirectory();

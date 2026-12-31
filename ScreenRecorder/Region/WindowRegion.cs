@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using ScreenRecorder.DirectX;
 using ScreenRecorder.Services;
+using ScreenRecorder.Theming;
 
 namespace ScreenRecorder.Region
 {
@@ -70,7 +71,7 @@ namespace ScreenRecorder.Region
 
             EnumWindows((hWnd, lparam) =>
             {
-                if (!IsCapturable(hWnd, ownProcessId))
+                if (!IsCapturable(hWnd, ownProcessId) || IsClickThrough(hWnd))
                     return true;
 
                 System.Windows.Rect? region = GetVirtualBounds(hWnd, monitors);
@@ -96,10 +97,19 @@ namespace ScreenRecorder.Region
             if (processId == ownProcessId)
                 return false;
 
-            if (DwmGetWindowAttribute(hWnd, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
-                return false;
+            return !IsCloaked(hWnd) && !CaptureExclusionService.IsExcluded(hWnd);
+        }
 
-            return !CaptureExclusionService.IsExcluded(hWnd);
+        /// <summary>True for a window that reports "visible" but is not shown: on another virtual desktop, suspended.</summary>
+        internal static bool IsCloaked(IntPtr hWnd)
+            => DwmGetWindowAttribute(hWnd, DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
+
+        /// <summary>An overlay the mouse goes straight through: what one points at is the window below it.</summary>
+        private static bool IsClickThrough(IntPtr hWnd)
+        {
+            const long layered = 0x00080000;
+            const long clickThrough = layered | NativeMethods.WS_EX_TRANSPARENT;
+            return (NativeMethods.GetWindowLongPtr(hWnd, NativeMethods.GWL_EXSTYLE).ToInt64() & clickThrough) == clickThrough;
         }
 
         /// <summary>

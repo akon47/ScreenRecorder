@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
 using MediaEncoder;
@@ -345,6 +346,25 @@ namespace ScreenRecorder.AppTests.Services
 
                 Assert.AreEqual(1, dialogs.SelectRegionCalls);
                 AssertNothingRecorded(service, temp);
+            });
+        }
+
+        [TestMethod]
+        public void RecordingEndedByAProblem_IsAnnouncedAfterItsMessage()
+        {
+            WithService((settings, dialogs, service, temp) =>
+            {
+                string file = temp.File("a.mp4");
+                File.WriteAllText(file, "x");
+                const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+                int errorsWhenSaved = -1;
+                service.RecordingSaved += (s, e) => errorsWhenSaved = dialogs.Errors.Count;
+
+                // The end of the recording is reported while the service is stopping it.
+                typeof(RecordingService).GetField("_stopIsExplained", hidden).SetValue(service, true);
+                service.FinishRecording(file, completed: true);
+                Assert.AreEqual(-1, errorsWhenSaved, "a notification under the message cannot be clicked");
+                Assert.AreEqual(file, typeof(RecordingService).GetField("_savedWhileExplained", hidden).GetValue(service));
             });
         }
 

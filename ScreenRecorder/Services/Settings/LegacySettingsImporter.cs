@@ -32,15 +32,19 @@ namespace ScreenRecorder.Services
         };
 
         /// <summary>Imports from <paramref name="directory"/>; null when there is nothing to import.</summary>
-        public static AppSettings TryImport(string directory)
+        public static AppSettings TryImport(string directory) => TryImport(directory, out _);
+
+        /// <param name="inUse">There are old settings, but another program has the file open right now.</param>
+        public static AppSettings TryImport(string directory, out bool inUse)
         {
+            inUse = false;
             try
             {
-                Dictionary<string, string> config = ReadFlatXmlFile(Path.Combine(directory, LegacySettingsFileName));
+                Dictionary<string, string> config = ReadFlatXmlFile(Path.Combine(directory, LegacySettingsFileName), out inUse);
                 if (config == null)
                     return null;
 
-                Dictionary<string, string> shortcuts = ReadFlatXmlFile(Path.Combine(directory, LegacyShortcutsFileName));
+                Dictionary<string, string> shortcuts = ReadFlatXmlFile(Path.Combine(directory, LegacyShortcutsFileName), out _);
                 return Import(config, shortcuts);
             }
             catch
@@ -64,7 +68,11 @@ namespace ScreenRecorder.Services
             s.AdvancedSettings = GetBool(config, "AdvancedSettings", s.AdvancedSettings);
             s.RecordFormat = GetString(config, "SelectedRecordFormat", s.RecordFormat);
             s.VideoCodec = GetEnum(config, "SelectedRecordVideoCodec", s.VideoCodec);
-            s.AudioCodec = GetEnum(config, "SelectedRecordAudioCodec", s.AudioCodec);
+            // Versions up to 1.1.5 wrote "No audio" as "MP3" (two names shared one value); MP3
+            // itself has always been "Mp3". The case is what tells them apart.
+            s.AudioCodec = GetString(config, "SelectedRecordAudioCodec", null) == "MP3"
+                ? AudioCodec.None
+                : GetEnum(config, "SelectedRecordAudioCodec", s.AudioCodec);
             s.VideoBitrate = GetInt(config, "SelectedRecordVideoBitrate", s.VideoBitrate);
             s.AudioBitrate = GetInt(config, "SelectedRecordAudioBitrate", s.AudioBitrate);
             // The old files are format version 1: an untouched 60 fps becomes automatic.
@@ -127,8 +135,9 @@ namespace ScreenRecorder.Services
             }
         }
 
-        private static Dictionary<string, string> ReadFlatXmlFile(string path)
+        private static Dictionary<string, string> ReadFlatXmlFile(string path, out bool inUse)
         {
+            inUse = false;
             // The old writer kept a ".backup" copy next to each file.
             foreach (string candidate in new[] { path, path + ".backup" })
             {
@@ -137,8 +146,13 @@ namespace ScreenRecorder.Services
 
                 try
                 {
-                    using var reader = XmlReader.Create(candidate, new XmlReaderSettings { CheckCharacters = false });
+                    using var stream = new FileStream(candidate, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var reader = XmlReader.Create(stream, new XmlReaderSettings { CheckCharacters = false });
                     return ReadFlatXml(reader);
+                }
+                catch (IOException ex) when (!(ex is FileNotFoundException))
+                {
+                    inUse = true;
                 }
                 catch
                 {

@@ -28,6 +28,7 @@ namespace ScreenRecorder.Views
         private readonly CaptureExclusionService _exclusion;
         private SettingsFlyout _flyout;
         private DateTime _flyoutClosedAt = DateTime.MinValue;
+        private bool _pressClosedFlyout;
         private readonly TrayIconService _tray;
         private bool _placed;
 
@@ -40,6 +41,10 @@ namespace ScreenRecorder.Views
 
             InitializeComponent();
             DataContext = viewModel;
+
+            // The press closes an open flyout (it loses the focus) and the release toggles the
+            // gear - however long the button is held in between.
+            SettingsButton.PreviewMouseLeftButtonDown += (s, e) => _pressClosedFlyout = FlyoutJustClosed;
 
             exclusion.Register(this);
         }
@@ -182,8 +187,9 @@ namespace ScreenRecorder.Views
         {
             // Clicking the gear while the flyout is open deactivates (and so closes) the flyout
             // first; that same click must not immediately reopen it.
-            if ((DateTime.UtcNow - _flyoutClosedAt).TotalMilliseconds < 250)
+            if (_pressClosedFlyout || FlyoutJustClosed)
             {
+                _pressClosedFlyout = false;
                 SettingsButton.IsChecked = false;
                 return;
             }
@@ -191,9 +197,15 @@ namespace ScreenRecorder.Views
             OpenFlyout();
         }
 
+        private bool FlyoutJustClosed => (DateTime.UtcNow - _flyoutClosedAt).TotalMilliseconds < 250;
+
         private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) => _flyout?.Close();
 
-        private void SettingsMenuItem_Click(object sender, RoutedEventArgs e) => SettingsButton.IsChecked = true;
+        private void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            _pressClosedFlyout = false;
+            SettingsButton.IsChecked = true;
+        }
 
         private void OpenFlyout()
         {

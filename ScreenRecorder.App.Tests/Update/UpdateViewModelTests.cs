@@ -188,6 +188,36 @@ namespace ScreenRecorder.AppTests.Update
         }
 
         [TestMethod]
+        public void CancelledWhileTheFinishedDownloadIsChecked_TheInstallerIsNotStarted()
+        {
+            var rig = new Rig();
+            UpdateViewModel vm = rig.Create(known: FakeUpdateService.Version330);
+            rig.Service.DuringDownload = () => vm.CancelCommand.Execute(null); // too late for the download to notice
+
+            vm.InstallCommand.ExecuteAsync(null).Wait();
+
+            Assert.AreEqual(0, rig.Service.Launches);
+            Assert.AreEqual(UpdateStage.Available, vm.Stage);
+        }
+
+        [TestMethod]
+        public void AskedForAgain_AnOldAnswerIsLookedUpAnew_AnOfferStays()
+        {
+            var rig = new Rig();
+            UpdateViewModel vm = rig.Create();
+            vm.StartAsync().Wait();
+            Assert.AreEqual(UpdateStage.UpToDate, vm.Stage);
+
+            rig.Service.Found = FakeUpdateService.Version330; // released while the window stayed open
+            vm.CheckAgainAsync().Wait();
+            Assert.AreEqual(UpdateStage.Available, vm.Stage);
+
+            int checks = rig.Service.Checks;
+            vm.CheckAgainAsync().Wait();
+            Assert.AreEqual(checks, rig.Service.Checks);
+        }
+
+        [TestMethod]
         public void ARecordingStartedDuringTheDownload_IsNotCutOffByTheInstaller()
         {
             var rig = new Rig();
